@@ -166,8 +166,7 @@ struct TPITEM *GetMainItem(HWND hWnd, struct TPTREE *tpTreeInfo, struct TPITEM *
 		if(tpItemInfo == NULL){
 			continue;
 		}
-		if(strcmp(tpItemInfo->Title, SelItemInfo->Title) == 0 &&
-			strcmp(tpItemInfo->CheckURL, SelItemInfo->CheckURL) == 0){
+		if(Item_IsSameKey(tpItemInfo, SelItemInfo) == TRUE){
 			return *(tpTreeInfo->ItemList + i);
 		}
 	}
@@ -325,7 +324,8 @@ int Item_Open(HWND hWnd, int ID)
 
 	//Actionの取得
 	ProtocolIndex = GetProtocolIndex(tpItemInfo->CheckURL);
-	if(ProtocolIndex != -1 && ID != -1){
+	if(ProtocolIndex != -1 && ID >= 0 &&
+		tpProtocol[ProtocolIndex].tpMenu != NULL && ID < tpProtocol[ProtocolIndex].tpMenuCnt){
 		StrAction = tpProtocol[ProtocolIndex].tpMenu[ID].Action;
 	}
 
@@ -1418,7 +1418,7 @@ BOOL Item_Create(HWND hWnd, int ProtocolIndex)
 	int ret;
 	int i;
 
-	if(tpProtocol[ProtocolIndex].lib == NULL){
+	if(tpProtocol == NULL || ProtocolIndex < 0 || ProtocolIndex >= ProtocolCnt || tpProtocol[ProtocolIndex].lib == NULL){
 		return FALSE;
 	}
 	wsprintf(buf, "%sProperty", tpProtocol[ProtocolIndex].FuncHeader);
