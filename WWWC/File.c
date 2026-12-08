@@ -455,10 +455,9 @@ void SaveDirTree(HWND hTreeView, char *Path, HTREEITEM hItem)
 		wsprintf(buf, "%s\\%s", Path, FindData.cFileName);
 		if((pItem = TreeView_CheckName(hTreeView, hItem, FindData.cFileName)) != NULL){
 			PutDirInfo(hTreeView, buf, pItem);
+			//再帰
+			SaveDirTree(hTreeView, buf, pItem);
 		}
-
-		//再帰
-		SaveDirTree(hTreeView, buf, pItem);
 	} while(FindNextFile(hFindFile, &FindData) == TRUE);
 
 	FindClose(hFindFile);
@@ -787,7 +786,10 @@ BOOL ReadTreeMem(HWND hWnd, HTREEITEM hItem)
 
 BOOL CreateTempBeside(const char *Path, char *TempPath)
 {
+	static DWORD TempSeq = 0;
 	char dir[BUFSIZE], *p;
+	DWORD pid;
+	int i;
 
 	if(lstrlen(Path) >= BUFSIZE){
 		SetLastError(ERROR_FILENAME_EXCED_RANGE);
@@ -796,11 +798,30 @@ BOOL CreateTempBeside(const char *Path, char *TempPath)
 	lstrcpy(dir, Path);
 	p = strrchr(dir, '\\');
 	if(p == NULL){
-		lstrcpy(dir, ".");
+		lstrcpy(dir, ".\\");
 	}else{
 		*(p + 1) = '\0';
 	}
-	return GetTempFileName(dir, SAVE_TEMP_PREFIX, 0, TempPath) != 0;
+	if(lstrlen(dir) + 32 >= BUFSIZE){
+		SetLastError(ERROR_FILENAME_EXCED_RANGE);
+		return FALSE;
+	}
+	pid = GetCurrentProcessId();
+	for(i = 0; i < 1000; i++){
+		HANDLE hFile;
+		DWORD seq = ++TempSeq;
+		wsprintf(TempPath, "%s%s%X_%X.tmp", dir, SAVE_TEMP_PREFIX, (unsigned int)pid, (unsigned int)seq);
+		hFile = CreateFile(TempPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+		if(hFile != INVALID_HANDLE_VALUE){
+			CloseHandle(hFile);
+			return TRUE;
+		}
+		if(GetLastError() != ERROR_FILE_EXISTS){
+			return FALSE;
+		}
+	}
+	SetLastError(ERROR_FILE_EXISTS);
+	return FALSE;
 }
 
 //保存中の一時ファイルのパス (最後の文字を '~' にする。Item.dat → Item.da~)
@@ -1172,7 +1193,8 @@ int FileSelect(HWND hDlg, char *oFile, char *oFilter, char *oTitle, char *ret, c
 	OPENFILENAME of;
 	char tmp[BUFSIZE];
 
-	lstrcpy(tmp, oFile);
+	ZeroMemory(&of, sizeof(of));
+	lstrcpyn(tmp, (oFile != NULL) ? oFile : "", BUFSIZE);
 
 	of.lStructSize = sizeof(of);
 	of.hInstance = NULL;
@@ -1218,8 +1240,9 @@ int FileSelect(HWND hDlg, char *oFile, char *oFilter, char *oTitle, char *ret, c
 #define CMDVALUE_URL			1
 #define CMDVALUE_TEXT			2
 
-static int CopyCommandValue(char *ret, int pos, int size, const char *t, int ValueType)
+static int CopyCommandValue(char *ret, int pos, int size, const char *t, int ValueType, char next)
 {
+	const char *start = t;
 	const char *s;
 	char one[2];
 
@@ -1236,6 +1259,17 @@ static int CopyCommandValue(char *ret, int pos, int size, const char *t, int Val
 				*(ret + pos) = *s;
 			}
 			pos++;
+		}
+	}
+	if(ValueType == CMDVALUE_TEXT && next == '"'){
+		//引用符で囲まれている場合は末尾のバックスラッシュが閉じ引用符をエスケープしないよう二重化する
+		const char *end = t;
+		while(end > start && *(end - 1) == '\\'){
+			if(ret != NULL && pos < size - 1){
+				*(ret + pos) = '\\';
+			}
+			pos++;
+			end--;
 		}
 	}
 	return pos;
@@ -1270,7 +1304,7 @@ static int SetExecCommandLine(HWND hWnd, char *buf, char *ret, int size, struct 
 	for(p = buf;*p != '\0';p++){
 		if(*p != '%'){
 			char one[2] = { *p, '\0' };
-			pos = CopyCommandValue(ret, pos, size, one, CMDVALUE_NONE);
+			pos = CopyCommandValue(ret, pos, size, one, CMDVALUE_NONE, '\0');
 			continue;
 		}
 		p++;
@@ -1392,7 +1426,7 @@ static int SetExecCommandLine(HWND hWnd, char *buf, char *ret, int size, struct 
 			break;
 		}
 		if(t != NULL){
-			pos = CopyCommandValue(ret, pos, size, t, ValueType);
+			pos = CopyCommandValue(ret, pos, size, t, ValueType, *(p + 1));
 		}
 	}
 	if(ret != NULL && size > 0){
@@ -1445,8 +1479,9 @@ int ExecItemFile(HWND hWnd, char *FileName, char *CommandLine, struct TPITEM *tp
 
 	WaitCursor(TRUE);
 
+	ZeroMemory(&sei, sizeof(sei));
 	sei.cbSize = sizeof(sei);
-	sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+	sei.fMask = ((SyncFlag != 0) ? SEE_MASK_NOCLOSEPROCESS : 0) | SEE_MASK_FLAG_NO_UI;
 	sei.hwnd = NULL;
 	sei.lpVerb = NULL;
 	sei.lpFile = ExeFilePath;
@@ -1472,16 +1507,22 @@ int ExecItemFile(HWND hWnd, char *FileName, char *CommandLine, struct TPITEM *tp
 
 	//同期しない場合は関数を抜ける
 	if(SyncFlag == 0){
+		if(sei.hProcess != NULL){
+			CloseHandle(sei.hProcess);
+		}
 		return 0;
 	}
 
 	//起動アプリが終了するまで待機する
-	EnableWindow(hWnd, FALSE);
-	while(WaitForSingleObject(sei.hProcess, 0) == WAIT_TIMEOUT){
-		DoEvents();
+	if(sei.hProcess != NULL){
+		EnableWindow(hWnd, FALSE);
+		while(WaitForSingleObject(sei.hProcess, 0) == WAIT_TIMEOUT){
+			DoEvents();
+		}
+		CloseHandle(sei.hProcess);
+		EnableWindow(hWnd, TRUE);
+		_SetForegroundWindow(hWnd);
 	}
-	EnableWindow(hWnd, TRUE);
-	_SetForegroundWindow(hWnd);
 	return 0;
 }
 
@@ -1534,12 +1575,12 @@ int GetDirChildPathLength(char *Path)
 {
 	WIN32_FIND_DATA FindData;
 	HANDLE hFindFile;
-	char sPath[PATH_BUFSIZE];
-	char buf[PATH_BUFSIZE];
+	char sPath[BUFSIZE];
+	char buf[BUFSIZE];
 	int len, max = 0;
 
-	if(lstrlen(Path) + 2 >= PATH_BUFSIZE){
-		return PATH_BUFSIZE;
+	if(lstrlen(Path) + 2 >= BUFSIZE){
+		return BUFSIZE;
 	}
 	wsprintf(sPath, "%s\\*", Path);
 	if((hFindFile = FindFirstFile(sPath, &FindData)) == INVALID_HANDLE_VALUE){
@@ -1550,8 +1591,8 @@ int GetDirChildPathLength(char *Path)
 			lstrcmp(FindData.cFileName, ".") == 0 || lstrcmp(FindData.cFileName, "..") == 0){
 			continue;
 		}
-		if(lstrlen(Path) + 1 + lstrlen(FindData.cFileName) >= PATH_BUFSIZE){
-			max = PATH_BUFSIZE;
+		if(lstrlen(Path) + 1 + lstrlen(FindData.cFileName) >= BUFSIZE){
+			max = BUFSIZE;
 			break;
 		}
 		wsprintf(buf, "%s\\%s", Path, FindData.cFileName);
