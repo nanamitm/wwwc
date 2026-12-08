@@ -162,6 +162,7 @@ void SetToolMenu(HWND hWnd)
 			}else{
 				p = iStrCpy(buf, ToolList[i].title);
 				if(ToolList[i].Key != 0 && (scan_code = MapVirtualKey(ToolList[i].Key, 0)) > 0){
+					ext_flag = 0;
 					*(p++) = '\t';
 					if(ToolList[i].Ctrl & 8){
 						p = iStrCpy(p, "Ctrl+");
@@ -208,7 +209,7 @@ void SetToolMenu(HWND hWnd)
 
 int DllToolExec(HWND hWnd, int i, struct TPITEM **ToolItemList, int ToolItemListCnt, int type, int CheckType)
 {
-	int ret;
+	int ret = 0;
 
 	if(ToolList[i].lib == NULL){
 		ToolList[i].lib = LoadLibrary(ToolList[i].FileName);
@@ -322,6 +323,7 @@ void ExecTool(HWND hWnd, int id, BOOL MenuFlag)
 					ToolList[id].Action & TOOL_EXEC_SYNC);
 			}
 			GlobalFree(ToolItemList);
+			ToolItemList = NULL;
 		}
 	}else{
 		TmpItemList = ListView_SelectItemToMem(GetDlgItem(hWnd, WWWC_LIST), &i);
@@ -345,6 +347,7 @@ void ExecTool(HWND hWnd, int id, BOOL MenuFlag)
 				}
 			}
 			GlobalFree(ToolItemList);
+			ToolItemList = NULL;
 		}
 	}
 	if(tpTreeInfo != NULL){
@@ -743,7 +746,7 @@ static INT_PTR CALLBACK SetToolExeProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 		//ボタンの描画
 #ifdef OP_XP_STYLE
 		if(hThemeP != 0 && hThemeC != 0){
-			draw_theme_scroll((LPDRAWITEMSTRUCT)lParam, i, (i == IDC_BUTTON_PUROTOCOL) ? hThemeP : hThemeC);
+			draw_theme_scroll((LPDRAWITEMSTRUCT)lParam, i, ((UINT)wParam == IDC_BUTTON_PUROTOCOL) ? hThemeP : hThemeC);
 		}else{
 			DrawScrollControl((LPDRAWITEMSTRUCT)lParam, i);
 		}
@@ -1005,7 +1008,7 @@ static INT_PTR CALLBACK SetToolExeProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 					SetFocus(GetDlgItem(hDlg, IDC_EDIT_PROTOCOL));
 					break;
 				}
-				if(lstrlen(buf) + 1 + lstrlen(tpProtocol[i].title) >= BUFSIZE){
+				if(lstrlen(buf) + 1 + lstrlen(tpProtocol[i].title) >= PLUGIN_STRSIZE){
 					break;
 				}
 				if(*(buf + lstrlen(buf) - 1) != ','){
@@ -1036,6 +1039,9 @@ static INT_PTR CALLBACK SetToolExeProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 				case 11: p = "%P"; break;
 				default: return TRUE;
 				}
+				if(lstrlen(buf) + lstrlen(p) >= BUFSIZE){
+					break;
+				}
 				lstrcat(buf, p);
 				SendDlgItemMessage(hDlg, IDC_EDIT_COMMANDLINE, WM_SETTEXT, 0, (LPARAM)buf);
 				SetFocus(GetDlgItem(hDlg, IDC_EDIT_COMMANDLINE));
@@ -1065,12 +1071,12 @@ static void ListToToolInfo(HWND hListView, int SelectItem, struct TP_TOOLS *tpSe
 
 	ZeroMemory(tpSetTool, sizeof(struct TP_TOOLS));
 	tpSetTool->iSize = sizeof(struct TP_TOOLS);
-	ListView_GetItemText(hListView, SelectItem, 0, tpSetTool->title, BUFSIZE - 1);
-	ListView_GetItemText(hListView, SelectItem, 1, tpSetTool->FileName, BUFSIZE - 1);
+	ListView_GetItemText(hListView, SelectItem, 0, tpSetTool->title, sizeof(tpSetTool->title));
+	ListView_GetItemText(hListView, SelectItem, 1, tpSetTool->FileName, sizeof(tpSetTool->FileName));
 	*buf = '\0';
 	ListView_GetItemText(hListView, SelectItem, 2, buf, BUFSIZE - 1);
 	tpSetTool->Action = atoi(buf);
-	ListView_GetItemText(hListView, SelectItem, 3, tpSetTool->Protocol, BUFSIZE - 1);
+	ListView_GetItemText(hListView, SelectItem, 3, tpSetTool->Protocol, sizeof(tpSetTool->Protocol));
 	*buf = '\0';
 	ListView_GetItemText(hListView, SelectItem, 4, buf, BUFSIZE - 1);
 	tpSetTool->MenuIndex = atoi(buf);
@@ -1079,9 +1085,9 @@ static void ListToToolInfo(HWND hListView, int SelectItem, struct TP_TOOLS *tpSe
 	tpSetTool->Ctrl = atoi(buf);
 	*buf = '\0';
 	ListView_GetItemText(hListView, SelectItem, 7, buf, BUFSIZE - 1);
-	tpSetTool->Key = *buf;
-	ListView_GetItemText(hListView, SelectItem, 8, tpSetTool->CommandLine, BUFSIZE - 1);
-	ListView_GetItemText(hListView, SelectItem, 9, tpSetTool->func, BUFSIZE - 1);
+	tpSetTool->Key = atoi(buf);
+	ListView_GetItemText(hListView, SelectItem, 8, tpSetTool->CommandLine, sizeof(tpSetTool->CommandLine));
+	ListView_GetItemText(hListView, SelectItem, 9, tpSetTool->func, sizeof(tpSetTool->func));
 }
 
 
@@ -1137,7 +1143,7 @@ static void ToolInfoToList(HWND hListView, int SelectItem, struct TP_TOOLS *tpSe
 
 	wsprintf(buf, "%d", tpSetTool->Ctrl);
 	ListView_SetItemText(hListView, SelectItem, 6, buf);
-	wsprintf(buf, "%c", tpSetTool->Key);
+	wsprintf(buf, "%d", tpSetTool->Key);
 	ListView_SetItemText(hListView, SelectItem, 7, buf);
 	ListView_SetItemText(hListView, SelectItem, 8, tpSetTool->CommandLine);
 	ListView_SetItemText(hListView, SelectItem, 9, tpSetTool->func);
