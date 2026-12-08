@@ -432,7 +432,9 @@ BOOL ExecUndo(HWND hWnd)
 			if((*(tpTreeInfo->ItemList + i)) == NULL){
 				continue;
 			}
-			if(strcmp((*(tpTreeInfo->ItemList + i))->Title, CurUndo.NewTitle) == 0 &&
+			if((*(tpTreeInfo->ItemList + i))->Title != NULL && CurUndo.NewTitle != NULL &&
+				(*(tpTreeInfo->ItemList + i))->CheckURL != NULL && CurUndo.UndoURL != NULL &&
+				strcmp((*(tpTreeInfo->ItemList + i))->Title, CurUndo.NewTitle) == 0 &&
 				strcmp((*(tpTreeInfo->ItemList + i))->CheckURL, CurUndo.UndoURL) == 0){
 				GlobalFree((*(tpTreeInfo->ItemList + i))->Title);
 				(*(tpTreeInfo->ItemList + i))->Title = AllocCopy(CurUndo.OldTitle);

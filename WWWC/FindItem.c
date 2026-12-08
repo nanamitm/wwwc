@@ -603,7 +603,7 @@ static INT_PTR CALLBACK FindNameProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 		}
 		SendMessage(hCombo, WM_GETTEXT, BUFSIZE - 3, (LPARAM)buf);
 		if(*buf != '\0'){
-			if((i = (int)SendMessage(hCombo, CB_FINDSTRING, -1, (LPARAM)buf)) > -1){
+			if((i = (int)SendMessage(hCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)buf)) > -1){
 				SendMessage(hCombo, CB_DELETESTRING, i, 0);
 			}
 			SendMessage(hCombo, CB_INSERTSTRING, 0, (LPARAM)buf);
