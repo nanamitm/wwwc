@@ -146,15 +146,15 @@ void SetProtocolInfo(void)
 		wsprintf(buf, "%sGetInfo", tpProtocol[i].FuncHeader);
 		Func_GetInfo = (PROTOCOL_GETINFO_FUNC)GetProcAddress((HMODULE)tpProtocol[i].lib, buf);
 		if(Func_GetInfo != NULL){
+			ZeroMemory(&tpProtocolInfo, sizeof(struct TPPROTOCOLINFO));
 			tpProtocolInfo.iSize = sizeof(struct TPPROTOCOLINFO);
 			ret = Func_GetInfo(&tpProtocolInfo);
 			if(ret != -1){
-				lstrcpy(tpProtocol[i].scheme, tpProtocolInfo.scheme);
-				lstrcpy(tpProtocol[i].NewMenu, tpProtocolInfo.NewMenu);
-				lstrcpy(tpProtocol[i].FileType, tpProtocolInfo.FileType);
+				lstrcpyn(tpProtocol[i].scheme, tpProtocolInfo.scheme, sizeof(tpProtocol[i].scheme));
+				lstrcpyn(tpProtocol[i].NewMenu, tpProtocolInfo.NewMenu, sizeof(tpProtocol[i].NewMenu));
+				lstrcpyn(tpProtocol[i].FileType, tpProtocolInfo.FileType, sizeof(tpProtocol[i].FileType));
 				tpProtocol[i].tpMenu = tpProtocolInfo.tpMenu;
 				tpProtocol[i].tpMenuCnt = tpProtocolInfo.tpMenuCnt;
-
 			}
 		}
 	}
@@ -458,6 +458,8 @@ static void SetProtocolListIcon(HWND hListView)
 		if(*IconPath == '\0'){
 			lstrcpy(IconPath, dll);
 		}
+		hLIcon = NULL;
+		hSIcon = NULL;
 		ExtractIconEx(IconPath, IconIndex, &hLIcon, &hSIcon, 1);
 		//高 DPI では大きいアイコンを縮小する
 		hIcon = (IconSize > SICONSIZE && hLIcon != NULL) ? hLIcon : hSIcon;
@@ -679,6 +681,7 @@ static INT_PTR CALLBACK SetProtocolEditProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 
 		if((i = ListView_GetNextItem(GetDlgItem(pWnd, IDC_LIST_PROTOCOL), -1, LVNI_SELECTED)) == -1){
 			EndDialog(hDlg, FALSE);
+			break;
 		}
 		*buf = '\0';
 		ListView_GetItemText(GetDlgItem(pWnd, IDC_LIST_PROTOCOL), i, 0, buf, BUFSIZE - 1);
@@ -721,6 +724,7 @@ static INT_PTR CALLBACK SetProtocolEditProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 
 			if((i = ListView_GetNextItem(GetDlgItem(pWnd, IDC_LIST_PROTOCOL), -1, LVNI_SELECTED)) == -1){
 				EndDialog(hDlg, FALSE);
+				break;
 			}
 
 			SendDlgItemMessage(hDlg, IDC_EDIT_TITLE, WM_GETTEXT, BUFSIZE - 1, (LPARAM)buf);
