@@ -2747,10 +2747,16 @@ BOOL EncodePassword(const char *plain, char *ret, int size)
 	DWORD len;
 	int prefix_len = lstrlen(PASS_PREFIX);
 
+	if(ret == NULL || size <= 0){
+		return FALSE;
+	}
 	*ret = '\0';
-	if(PassProtect == 0){ AuthorEncodePassword((char *)plain, ret, size); return TRUE; }
-	if(*plain == '\0'){
+	if(plain == NULL || *plain == '\0'){
 		return TRUE;
+	}
+	if(PassProtect == 0){ AuthorEncodePassword((char *)plain, ret, size); return TRUE; }
+	if(size <= prefix_len){
+		return FALSE;
 	}
 	in.pbData = (BYTE *)plain;
 	in.cbData = lstrlen(plain);
@@ -2762,8 +2768,7 @@ BOOL EncodePassword(const char *plain, char *ret, int size)
 	}
 	len = size - prefix_len;
 	lstrcpy(ret, PASS_PREFIX);
-	if(size <= prefix_len ||
-		CryptBinaryToStringA(out.pbData, out.cbData, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, ret + prefix_len, &len) == FALSE){
+	if(CryptBinaryToStringA(out.pbData, out.cbData, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, ret + prefix_len, &len) == FALSE){
 		*ret = '\0';
 		LocalFree(out.pbData);
 		return FALSE;
@@ -2783,7 +2788,7 @@ BOOL EncodePassword(const char *plain, char *ret, int size)
 
 BOOL IsEncryptedPassword(const char *enc)
 {
-	return (HasPrefix(enc, PASS_PREFIX) == TRUE || HasPrefix(enc, PASS_PREFIX_SJIS) == TRUE) ? TRUE : FALSE;
+	return (HasPrefix(enc, PASS_PREFIX) == TRUE || HasPrefix(enc, PASS_PREFIX_SJIS) == TRUE || HasPrefix(enc, AUTHOR_PASS_PREFIX) == TRUE) ? TRUE : FALSE;
 }
 
 
@@ -2847,7 +2852,10 @@ void DecodePassword(const char *enc, char *ret, int size)
 		ret[i++] = (char)((unsigned char)strtol(tmp, NULL, 16) ^ 0xFF);
 	}
 	ret[i] = '\0';
-	SjisToAcpInPlace(ret, size);
+	//UTF-8 として妥当でない場合のみ旧 Shift_JIS 形式として変換する
+	if(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, ret, -1, NULL, 0) == 0){
+		SjisToAcpInPlace(ret, size);
+	}
 }
 long x2d(const char *str)
 {

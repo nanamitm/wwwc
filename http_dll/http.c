@@ -101,6 +101,7 @@ extern char pServer[];
 extern int pPort;
 extern int pNoCache;
 extern int pUsePass;
+extern int PassProtect;
 extern char pUser[];
 extern char pPass[];
 
@@ -2003,7 +2004,7 @@ static void MigrateItemPassword(struct TPITEM *tpItemInfo)
 	char pass[BUFSIZE];
 	char *p;
 
-	if(GetOptionStringEx(tpItemInfo->Option2, enc, PASS_ENC_SIZE, OP2_PASS) == FALSE ||
+	if(PassProtect == 0 || GetOptionStringEx(tpItemInfo->Option2, enc, PASS_ENC_SIZE, OP2_PASS) == FALSE ||
 		IsEncryptedPassword(enc) == TRUE){
 		return;
 	}
