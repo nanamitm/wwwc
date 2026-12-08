@@ -151,6 +151,7 @@ HFONT Dpi_CreateDefaultFont(void)
 ******************************************************************************/
 
 static HFONT StatusFont = NULL;
+static HIMAGELIST ToolbarImageList = NULL;
 
 void Dpi_SetStatusBarFont(HWND hStatus)
 {
@@ -191,6 +192,10 @@ void Dpi_Uninitialize(void)
 	if(StatusFont != NULL){
 		DeleteObject(StatusFont);
 		StatusFont = NULL;
+	}
+	if(ToolbarImageList != NULL){
+		ImageList_Destroy(ToolbarImageList);
+		ToolbarImageList = NULL;
 	}
 }
 
@@ -424,8 +429,12 @@ void Dpi_ScaleToolbar(HWND hToolbar)
 		GdiFlush();
 		ImageList_Add(dst, hStrip, NULL);
 
-		//元のイメージリストはツールバーのもの (ツールバーを破棄するときに解放される)
+		//TB_SETIMAGELIST で設定したイメージリストはツールバー破棄時に自動解放されないため保持して解放する
 		SendMessage(hToolbar, TB_SETIMAGELIST, 0, (LPARAM)dst);
+		if(ToolbarImageList != NULL){
+			ImageList_Destroy(ToolbarImageList);
+		}
+		ToolbarImageList = dst;
 		SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, MAKELPARAM(size + DpiScale(7), size + DpiScale(6)));
 		SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
 		dst = NULL;

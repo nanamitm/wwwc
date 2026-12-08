@@ -83,7 +83,10 @@ static int SetListIcon(HWND hListView, char *path, int index)
 	IconList = ListView_GetImageList(hListView, LVSIL_NORMAL);
 	if(IconList == NULL){
 		IconList = ImageList_Create(DpiScaleFor(hListView, LICONSIZE), DpiScaleFor(hListView, LICONSIZE), ILC_COLOR32 | ILC_MASK, 0, 0);
-		ImageList_SetBkColor(IconList, GetSysColor(COLOR_WINDOW));
+		if(IconList == NULL){
+			return 0;
+		}
+		ImageList_SetBkColor(IconList, CLR_NONE);
 		ListView_SetImageList(hListView, IconList, LVSIL_NORMAL);
 	}else{
 		ImageList_Remove(IconList, -1);
@@ -145,7 +148,6 @@ static INT_PTR CALLBACK SelectIconProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 		break;
 
 	case WM_CLOSE:
-		ImageList_Destroy((void *)ListView_GetImageList(GetDlgItem(hDlg, IDC_LIST_ICON), LVSIL_NORMAL));
 		EndDialog(hDlg, FALSE);
 		break;
 
@@ -195,7 +197,6 @@ static INT_PTR CALLBACK SelectIconProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 			SendDlgItemMessage(hDlg, IDC_EDIT_FILE, WM_GETTEXT, BUFSIZE - 1, (LPARAM)icon_info->path);
 			icon_info->index = (int)ListView_GetlParam(GetDlgItem(hDlg, IDC_LIST_ICON), i);
 
-			ImageList_Destroy((void *)ListView_GetImageList(GetDlgItem(hDlg, IDC_LIST_ICON), LVSIL_NORMAL));
 			EndDialog(hDlg, TRUE);
 			break;
 		}
