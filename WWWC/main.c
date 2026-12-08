@@ -2515,19 +2515,20 @@ static BOOL GetAppPath(HINSTANCE hinst)
 
 	//共通の設定を使用する場合のユーザ名の取得
 	wsprintf(gIniFile, "%s\\%s", DefDirPath, GENERAL_INI);
-	profile_initialize(gIniFile, TRUE);
-	profile_get_string("GENERAL", "User", "", GeneralUser, BUFSIZE - 1, gIniFile);
-	//作業ディレクトリを取得
-	profile_get_string("GENERAL", "WorkDir", "", WorkDir, BUFSIZE - 1, gIniFile);
-	if(*WorkDir != '\0'){
-		DelLastYen(WorkDir);
-		mkDirStr(WorkDir);
-		if(GetDirSerch(WorkDir) == TRUE){
-			lstrcpy(DefDirPath, WorkDir);
+	if(profile_initialize(gIniFile, TRUE) == TRUE || GetFileAttributes(gIniFile) == INVALID_FILE_ATTRIBUTES){
+		profile_get_string("GENERAL", "User", "", GeneralUser, BUFSIZE - 1, gIniFile);
+		//作業ディレクトリを取得
+		profile_get_string("GENERAL", "WorkDir", "", WorkDir, BUFSIZE - 1, gIniFile);
+		if(*WorkDir != '\0'){
+			DelLastYen(WorkDir);
+			mkDirStr(WorkDir);
+			if(GetDirSerch(WorkDir) == TRUE){
+				lstrcpy(DefDirPath, WorkDir);
+			}
 		}
+		profile_write_string("GENERAL", "WorkDir", WorkDir, gIniFile);
+		profile_flush(gIniFile);
 	}
-	profile_write_string("GENERAL", "WorkDir", WorkDir, gIniFile);
-	profile_flush(gIniFile);
 	profile_free();
 
 	if(*CmdDirPath != '\0'){
