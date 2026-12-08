@@ -71,9 +71,12 @@ static int StringToItem(HWND hWnd, HTREEITEM hItem, char *Data, int DnDFlag);
 
 ******************************************************************************/
 
+static BOOL ClipChainSet = FALSE;
+
 void Clipboard_SetChain(HWND hWnd)
 {
 	ClipNext = SetClipboardViewer(hWnd);
+	ClipChainSet = TRUE;
 }
 
 
@@ -87,9 +90,10 @@ void Clipboard_SetChain(HWND hWnd)
 
 void Clipboard_DeleteChain(HWND hWnd)
 {
-	if(ClipNext != NULL){
+	if(ClipChainSet == TRUE){
 		ChangeClipboardChain(hWnd, ClipNext);
 		ClipNext = NULL;
+		ClipChainSet = FALSE;
 	}
 }
 
@@ -519,6 +523,7 @@ static BOOL Clipboard_SetTreeData(HWND hWnd, int mode)
 	//独自フォーマットの設定
 	if(SetClipboardData(WWWC_ClipFormat, hMem) == NULL){
 		ErrCode = GetLastError();
+		GlobalFree(hMem);
 		CloseClipboard();
 		ErrMsg(hWnd, ErrCode, NULL);
 		CutItem = NULL;
@@ -529,7 +534,9 @@ static BOOL Clipboard_SetTreeData(HWND hWnd, int mode)
 	//(作成できない場合も続けてクリップボードを閉じる。WWWC形式は設定済みなので貼り付けはできる)
 	if(DragDrop_CreateTreeDropFiles(hWnd, HiTestItem, Clip_DirName) == TRUE){
 		if((hMemDrop = DragDrop_SetDropFileMem(hWnd)) != NULL){
-			SetClipboardData(CF_HDROP, hMemDrop);
+			if(SetClipboardData(CF_HDROP, hMemDrop) == NULL){
+				GlobalFree(hMemDrop);
+			}
 		}
 		FreeDropFiles();
 	}
@@ -537,7 +544,9 @@ static BOOL Clipboard_SetTreeData(HWND hWnd, int mode)
 	//フォルダのパス
 	hMemText = Clipboard_Set_TEXT(hWnd, HiTestItem);
 	if((hMemText = TextMemToUnicode(hMemText)) != NULL){
-		SetClipboardData(CF_UNICODETEXT, hMemText);
+		if(SetClipboardData(CF_UNICODETEXT, hMemText) == NULL){
+			GlobalFree(hMemText);
+		}
 	}
 
 	CloseClipboard();
@@ -608,8 +617,10 @@ BOOL Clipboard_SetItemData(HWND hWnd, int mode)
 	}
 	if(SetClipboardData(WWWC_ClipFormat, hMem) == NULL){
 		ErrCode = GetLastError();
+		GlobalFree(hMem);
 		CloseClipboard();
 		ErrMsg(hWnd, ErrCode, NULL);
+		CutItem = NULL;
 		return FALSE;
 	}
 
@@ -617,7 +628,9 @@ BOOL Clipboard_SetItemData(HWND hWnd, int mode)
 	//(作成できない場合も続けてクリップボードを閉じる。WWWC形式は設定済みなので貼り付けはできる)
 	if(DragDrop_CreateDropFiles(hWnd, Clip_DirName) == TRUE){
 		if((hMemDrop = DragDrop_SetDropFileMem(hWnd)) != NULL){
-			SetClipboardData(CF_HDROP, hMemDrop);
+			if(SetClipboardData(CF_HDROP, hMemDrop) == NULL){
+				GlobalFree(hMemDrop);
+			}
 		}
 		FreeDropFiles();
 	}
@@ -625,7 +638,9 @@ BOOL Clipboard_SetItemData(HWND hWnd, int mode)
 	//アイテム情報の文字列のハンドル
 	hMemText = Clipboard_Set_TEXT(hWnd, NULL);
 	if((hMemText = TextMemToUnicode(hMemText)) != NULL){
-		SetClipboardData(CF_UNICODETEXT, hMemText);
+		if(SetClipboardData(CF_UNICODETEXT, hMemText) == NULL){
+			GlobalFree(hMemText);
+		}
 	}
 
 	CloseClipboard();
@@ -823,10 +838,13 @@ static BOOL CopyItemInfo(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo,
 			}
 		}
 		if(NewItemInfo->Title == NULL){
-			return TRUE;
+			return FALSE;
 		}
 		//アイテムの名前を変更する
 		TmpTitle = (char *)GlobalAlloc(GPTR, lstrlen(NewItemInfo->Title) + lstrlen(STR_COPYNAME) + 1);
+		if(TmpTitle == NULL){
+			return FALSE;
+		}
 		wsprintf(TmpTitle, STR_COPYNAME, NewItemInfo->Title);
 		cnt = 1;
 		while(1){
@@ -846,6 +864,9 @@ static BOOL CopyItemInfo(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo,
 				//同じアイテムが存在する場合は番号を付けて行く
 				//番号の桁数の分を加えて確保
 				TmpTitle = (char *)GlobalAlloc(GPTR, lstrlen(NewItemInfo->Title) + lstrlen(STR_COPYNAME_CNT) + 10 + 1);
+				if(TmpTitle == NULL){
+					return FALSE;
+				}
 				wsprintf(TmpTitle, STR_COPYNAME_CNT, cnt, NewItemInfo->Title);
 				break;
 			}
@@ -1179,7 +1200,7 @@ void Clipboard_GetData(HWND hWnd)
 			break;
 		}
 		//プロトコルを識別できた場合はアイテムとして追加
-		if(IsTerminatedMem(hClip, buf) == TRUE && GetProtocolIndex(buf) != -1){
+		if(GetProtocolIndex(buf) != -1){
 			SetFocus(GetDlgItem(hWnd, WWWC_LIST));
 			Item_UrlAdd(hWnd, NEWITEMNAME, buf, 0, NULL);
 		}
