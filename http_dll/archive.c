@@ -2980,8 +2980,13 @@ void Archive_Restart(void)
 		return;
 	}
 	if(ArchiveStop == 0){
-		//終了通知の後に読み込み直された場合は要求を受け付ける (スレッドは続行している)
+		//終了通知の後に読み込み直された場合は要求を受け付ける
 		InterlockedExchange(&ArchiveEnding, 0);
+		//ワーカーが既に終了していた場合はハンドルを回収して次回要求で再起動できるようにする
+		if(ArchiveThread != NULL && WaitForSingleObject(ArchiveThread, 0) != WAIT_TIMEOUT){
+			CloseHandle(ArchiveThread);
+			ArchiveThread = NULL;
+		}
 		return;
 	}
 	ArchiveRestart = TRUE;
@@ -3185,6 +3190,10 @@ void Archive_Request(HWND hWnd, struct TPITEM *tpItemInfo, BOOL Update)
 	InterlockedIncrement(&ArchiveSerial);
 	LeaveCriticalSection(&ArchiveCs);
 
+	if(ArchiveThread != NULL && WaitForSingleObject(ArchiveThread, 0) != WAIT_TIMEOUT){
+		CloseHandle(ArchiveThread);
+		ArchiveThread = NULL;
+	}
 	if(ArchiveThread == NULL){
 		//スレッドの実行中にDLLが解放されないよう参照を取得する
 		if(GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCSTR)ArchiveThreadProc, &hModule) == FALSE){

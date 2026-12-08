@@ -388,6 +388,7 @@ char *Archive_RewriteCss(const char *css, long len, const char *base, const char
 	const char *s, *q, *v, *ve;
 	BOOL import = FALSE;
 	BOOL fontpending = FALSE;
+	BOOL sjis = (len > 0 && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, css, len, NULL, 0) == 0) ? TRUE : FALSE;
 	int fontdepth = -1;
 	int depth = 0;
 	char quote;
@@ -408,7 +409,9 @@ char *Archive_RewriteCss(const char *css, long len, const char *base, const char
 		if(*p == '"' || *p == '\''){
 			quote = *p;
 			for(q = p + 1; q < end && *q != quote && *q != '\n'; q++){
-				if(*q == '\\' && q + 1 < end){
+				if(sjis == TRUE && (((unsigned char)*q >= 0x81 && (unsigned char)*q <= 0x9F) || ((unsigned char)*q >= 0xE0 && (unsigned char)*q <= 0xFC)) && q + 1 < end){
+					q++;
+				}else if(*q == '\\' && q + 1 < end){
 					q++;
 				}
 			}
@@ -435,7 +438,9 @@ char *Archive_RewriteCss(const char *css, long len, const char *base, const char
 				quote = *s;
 				v = s + 1;
 				for(ve = v; ve < end && *ve != quote && *ve != '\n'; ve++){
-					if(*ve == '\\' && ve + 1 < end){
+					if(sjis == TRUE && (((unsigned char)*ve >= 0x81 && (unsigned char)*ve <= 0x9F) || ((unsigned char)*ve >= 0xE0 && (unsigned char)*ve <= 0xFC)) && ve + 1 < end){
+						ve++;
+					}else if(*ve == '\\' && ve + 1 < end){
 						ve++;
 					}
 				}
@@ -777,32 +782,69 @@ static BOOL EmitAttr(ARCHIVE_BUF *b, ATTR *a, int action, int type, const char *
 	return FALSE;
 }
 
+static const char *FindCommentEnd(const char *p, const char *end);
+static const char *FindRawEnd(const char *p, const char *end, const char *tag);
+
 /* <base href> を取得する */
 static void GetBaseHref(const char *html, const char *end, const char *url, char *ret, int size)
 {
-	const char *p, *q, *name;
+	const char *p = html, *q, *name;
 	ATTR attr[MAX_ATTR], *a;
 	long nlen;
 	int cnt;
+	BOOL jis = FALSE;
 	char *v;
 
 	lstrcpyn(ret, url, size);
-	for(p = html; p < end && (p = FindI(p, end, "<base")) != NULL; p++){
-		if(p + 5 < end && !IS_SPACE(*(p + 5)) && *(p + 5) != '>' && *(p + 5) != '/'){
+	while(p < end){
+		if(*p == 0x1B && p + 2 < end){
+			if(*(p + 1) == '$' && (*(p + 2) == 'B' || *(p + 2) == '@')){
+				jis = TRUE;
+			}else if(*(p + 1) == '(' && (*(p + 2) == 'B' || *(p + 2) == 'J')){
+				jis = FALSE;
+			}
+			p += 3;
 			continue;
 		}
-		if((q = ParseTag(p, end, &name, &nlen, attr, &cnt, NULL)) == NULL){
-			return;
+		if(jis == TRUE || *p != '<'){
+			p++;
+			continue;
 		}
-		if((a = FindAttr(attr, cnt, "href")) != NULL && (v = AttrValue(a)) != NULL){
-			char *abs = (char *)HeapAlloc(GetProcessHeap(), 0, ARCHIVE_URL_MAX + 1);
-			if(abs != NULL && Archive_ResolveUrl(url, v, abs, ARCHIVE_URL_MAX + 1) == TRUE){
-				lstrcpyn(ret, abs, size);
+		if(StartsWithI(p, end, "<!--") == TRUE){
+			p = FindCommentEnd(p, end);
+			continue;
+		}
+		if(p + 1 < end && (*(p + 1) == '!' || *(p + 1) == '?')){
+			for(q = p; q < end && *q != '>'; q++);
+			p = (q < end) ? q + 1 : end;
+			continue;
+		}
+		if(p + 1 >= end || !IS_ALPHA(*(p + 1)) || (q = ParseTag(p, end, &name, &nlen, attr, &cnt, NULL)) == NULL){
+			p++;
+			continue;
+		}
+		if(EqI(name, nlen, "base") == TRUE){
+			if((a = FindAttr(attr, cnt, "href")) != NULL && (v = AttrValue(a)) != NULL){
+				char *abs = (char *)HeapAlloc(GetProcessHeap(), 0, ARCHIVE_URL_MAX + 1);
+				if(abs != NULL && Archive_ResolveUrl(url, v, abs, ARCHIVE_URL_MAX + 1) == TRUE){
+					lstrcpyn(ret, abs, size);
+				}
+				if(abs != NULL) HeapFree(GetProcessHeap(), 0, abs);
+				HeapFree(GetProcessHeap(), 0, v);
+				return;
 			}
-			if(abs != NULL) HeapFree(GetProcessHeap(), 0, abs);
-			HeapFree(GetProcessHeap(), 0, v);
+		}else if(EqI(name, nlen, "script") == TRUE){
+			q = FindRawEnd(q, end, "script");
+		}else if(EqI(name, nlen, "style") == TRUE){
+			q = FindRawEnd(q, end, "style");
+		}else if(EqI(name, nlen, "textarea") == TRUE){
+			q = FindRawEnd(q, end, "textarea");
+		}else if(EqI(name, nlen, "title") == TRUE){
+			q = FindRawEnd(q, end, "title");
+		}else if(EqI(name, nlen, "xmp") == TRUE){
+			q = FindRawEnd(q, end, "xmp");
 		}
-		return;
+		p = q;
 	}
 }
 
