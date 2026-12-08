@@ -241,17 +241,20 @@ BOOL _SetForegroundWindow(HWND hWnd)
 
 void ErrMsg(HWND hWnd, int ErrCode, char *Title)
 {
-	char *ErrStr, *p;
+	char *ErrStr = NULL, *p;
+	char Fallback[64];
 
 	p = (Title == NULL) ? "Error" : Title;
 
 	//エラーコードから文字列を取得
-	FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
-		NULL, ErrCode, 0, (LPTSTR)&ErrStr, BUFSIZE - 1, NULL);
-
-	//エラーメッセージを表示
-	MessageBox(hWnd, ErrStr, p, MB_ICONEXCLAMATION);
-	LocalFree(ErrStr);
+	if(FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+		NULL, ErrCode, 0, (LPTSTR)&ErrStr, 0, NULL) != 0 && ErrStr != NULL){
+		MessageBox(hWnd, ErrStr, p, MB_ICONEXCLAMATION);
+		LocalFree(ErrStr);
+	}else{
+		wsprintf(Fallback, "Error code: %d", ErrCode);
+		MessageBox(hWnd, Fallback, p, MB_ICONEXCLAMATION);
+	}
 }
 
 
@@ -595,10 +598,14 @@ static void RefreshIniFile(HWND hWnd)
 	EndProtocolNotify(TRUE);
 	FreeProtocol();
 
+	//EndWindow は現在の設定を ini に書き込むため、先に読み直して外部での変更を上書きしないようにする
 	GetINI();
 	GetProtocolInfo();
 
-	EndWindow(hWnd, 1, 1);
+	if(EndWindow(hWnd, 1, 1) == FALSE){
+		WaitCursor(FALSE);
+		return;
+	}
 
 	DestroyWindow(GetDlgItem(hWnd, WWWC_LIST));
 	DestroyWindow(GetDlgItem(hWnd, WWWC_TREE));
@@ -2557,6 +2564,10 @@ static BOOL GetAppPath(HINSTANCE hinst)
 	FileNameConv(CurrentUser, '_');
 
 	user = (*CmdUser != '\0' || *GeneralUser == '\0') ? CurrentUser : GeneralUser;
+	if(FileNameCheck(user) == FALSE){
+		lstrcpy(CurrentUser, DEFAULTUSER);
+		user = CurrentUser;
+	}
 	if(lstrlen(DefDirPath) + 1 + lstrlen(user) >= BUFSIZE){
 		MessageBox(NULL, EMSG_PATHLENGTH, EMSG_PATHLENGTH_TITLE, MB_ICONERROR);
 		return FALSE;
@@ -2711,7 +2722,7 @@ static void CommandLineFunc(HWND hWnd, char *StrCmdLine)
 					}
 					break;
 				}
-				if(*p == '\0') break;
+				if(*p == '\0' || *p == ' ') break;
 			}
 		}
 	}
@@ -2789,7 +2800,7 @@ static void StartCommandLine(char *StrCmdLine)
 				if(*p == '\"') p++;
 				break;
 			}
-			if(*p == '\0') break;
+			if(*p == '\0' || *p == ' ') break;
 		}
 	}
 }
