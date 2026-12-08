@@ -183,7 +183,7 @@ void EnsureProxyPassword(void)
 	if(ProxyPassLoaded == FALSE){
 		GetPrivateProfileString("PROXY", "pPass", "", pbuf, PASS_BUFSIZE - 1, app_path);
 		DecodePassword(pbuf, pPass, BUFSIZE);
-		if(*pbuf && !IsEncryptedPassword(pbuf)){
+		if(PassProtect != 0 && *pbuf && !IsEncryptedPassword(pbuf)){
 			char encrypted[PASS_ENC_SIZE];
 			if(EncodePassword(pPass, encrypted, sizeof(encrypted))){
 				WritePrivateProfileString("PROXY", "pPass", encrypted, app_path);

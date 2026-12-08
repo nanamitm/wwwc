@@ -691,7 +691,12 @@ static INT_PTR CALLBACK PropertyOptionProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_USER), WM_GETTEXT, BUFSIZE - 1, (LPARAM)user);
 			//従来の形式では2倍の長さになるため半分までとする
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PASS), WM_GETTEXT, BUFSIZE / 2, (LPARAM)pass);
-			EncodePassword(pass, epass, PASS_BUFSIZE);
+			if(EncodePassword(pass, epass, PASS_BUFSIZE) == FALSE){
+				//暗号化失敗時は既存の保存パスワードを維持する
+				if(GetOptionStringEx(tpItemInfo->Option2, epass, PASS_BUFSIZE, OP2_PASS) == FALSE){
+					*epass = '\0';
+				}
+			}
 			SecureZeroMemory(pass, sizeof(pass));
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_REFERER), WM_GETTEXT, BUFSIZE - 1, (LPARAM)referer);
 			*ua = '\0';
