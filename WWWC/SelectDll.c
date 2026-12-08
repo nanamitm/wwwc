@@ -266,8 +266,9 @@ static INT_PTR CALLBACK SelectDllProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARA
 						if(tpProtocolInfo.lib != NULL){
 							FreeLibrary(tpProtocolInfo.lib);
 						}
+						FreeLibrary(hLib);
 						EndDialog(hDlg, FALSE);
-						break;
+						return TRUE;
 					}
 					if(ProtocolWnd != NULL){
 						SendMessage(ProtocolWnd, WM_ADDPROTOCOL, 0, (LPARAM)&tpProtocolInfo);
@@ -287,6 +288,9 @@ static INT_PTR CALLBACK SelectDllProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARA
 					GetTool.iSize = sizeof(struct TP_GETTOOL);
 					GetTool.MenuIndex = -1;
 					ret = Func_GetToolList(i, &GetTool);
+					if(ret <= -1){
+						break;
+					}
 
 					ZeroMemory(&tpSetTool, sizeof(struct TP_TOOLS));
 					CopyMemory(&tpSetTool, &GetTool, sizeof(struct TP_GETTOOL));
@@ -299,8 +303,9 @@ static INT_PTR CALLBACK SelectDllProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARA
 						if(tpSetTool.lib != NULL){
 							FreeLibrary(tpSetTool.lib);
 						}
+						FreeLibrary(hLib);
 						EndDialog(hDlg, FALSE);
-						break;
+						return TRUE;
 					}
 					if(ToolWnd != NULL){
 						SendMessage(ToolWnd, WM_ADDTOOL, 0, (LPARAM)&tpSetTool);

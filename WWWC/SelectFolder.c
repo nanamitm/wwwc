@@ -104,6 +104,8 @@ static void CALLBACK CreateTreeItem(HWND hWnd, HTREEITEM hItem, LPARAM Param)
 		tvit.iSelectedImage = ICON_DIR_OPEN;
 	}
 
+	ZeroMemory(&tvitn, sizeof(tvitn));
+	tvitn.hInsertAfter = TVI_LAST;
 	if(hItem == RootItem){
 		tvitn.hParent = (HTREEITEM)TVI_ROOT;
 	}else{
