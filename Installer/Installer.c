@@ -262,7 +262,7 @@ static BOOL path_is_under(const TCHAR *dir, const TCHAR *path)
 {
 	int len = lstrlen(dir);
 
-	if (len == 0 ||
+	if (len == 0 || lstrlen(path) <= len ||
 		CompareString(LOCALE_INVARIANT, NORM_IGNORECASE, path, len, dir, len) != CSTR_EQUAL) {
 		return FALSE;
 	}
@@ -787,7 +787,8 @@ static BOOL reg_is_app(const TCHAR *display_name)
 	int len = lstrlen(APP_NAME);
 
 	// 「WWWC」または「WWWC 」で始まる表示名を WWWC の登録とみなす
-	if (CompareString(LOCALE_INVARIANT, NORM_IGNORECASE,
+	if (lstrlen(display_name) < len ||
+		CompareString(LOCALE_INVARIANT, NORM_IGNORECASE,
 		display_name, len, APP_NAME, len) != CSTR_EQUAL) {
 		return FALSE;
 	}
@@ -1334,7 +1335,8 @@ static BOOL extract_files(const HWND hDlg)
 	for (i = 0; i < zip.count; i++) {
 		SendDlgItemMessage(hDlg, IDC_PROGRESS, PBM_SETPOS, (WPARAM)i, 0);
 		if (zip_get_entry(&zip, i, &ze) == FALSE) {
-			continue;
+			msg_box(hDlg, IDS_ERR_EXTRACT, MB_OK | MB_ICONEXCLAMATION, TEXT(""));
+			return FALSE;
 		}
 		if (path_is_safe(ze.name) == FALSE) {
 			msg_box(hDlg, IDS_ERR_EXTRACT, MB_OK | MB_ICONEXCLAMATION, ze.name);
@@ -1894,7 +1896,7 @@ static BOOL uninstall_file_check(const TCHAR *dir, const TCHAR *path, TCHAR *buf
 	for (name = buf + lstrlen(buf); name > buf && *(name - 1) != TEXT('\\'); name--)
 		;
 	len = lstrlen(APP_NAME);
-	if (name == buf ||
+	if (name == buf || lstrlen(name) < len ||
 		CompareString(LOCALE_INVARIANT, NORM_IGNORECASE, name, len, APP_NAME, len) != CSTR_EQUAL ||
 		(len = lstrlen(name)) < 4 || lstrcmpi(name + len - 4, TEXT(".lnk")) != 0) {
 		return FALSE;
