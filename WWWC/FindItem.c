@@ -64,6 +64,7 @@ extern HTREEITEM RootItem;
 extern HTREEITEM DgdpItem;
 extern struct TP_PROTOCOL *tpProtocol;
 extern struct TPLVCOLUMN *SortColInfo;
+extern int SortColCnt;
 extern HMENU hPOPUP;
 extern BOOL WWWCDropFlag;
 extern UINT WWWC_ClipFormat;
@@ -781,6 +782,7 @@ static LRESULT FindListViewHeaderNotifyProc(HWND hWnd, LPARAM lParam, struct TPL
 		LvFindSortFlag = (ABS(LvFindSortFlag) == (phd->iItem + 1))
 			? (LvFindSortFlag * -1) : (phd->iItem + 1);
 		SortColInfo = ColInfo;
+		SortColCnt = Header_GetItemCount(phd->hdr.hwndFrom);
 		ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvFindSortFlag);
 
 		//アイテム情報の再設定

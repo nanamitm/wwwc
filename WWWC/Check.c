@@ -74,6 +74,8 @@ extern int ReturnIcon;
 
 extern struct TPLVCOLUMN *ColumnInfo;
 extern struct TPLVCOLUMN *SortColInfo;
+extern int SortColCnt;
+extern int LvColCnt;
 extern int LvSortFlag;
 extern int LvAutoSort;
 extern int LvCheckEndAutoSort;
@@ -1488,6 +1490,7 @@ void CheckEndProc(HWND hWnd)
 			//アイテムをソート
 			WaitCursor(TRUE);
 			SortColInfo = ColumnInfo;
+			SortColCnt = LvColCnt;
 			ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvSortFlag);
 
 			GlobalFree(tpTreeInfo->ItemList);

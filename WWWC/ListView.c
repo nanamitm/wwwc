@@ -53,6 +53,7 @@
 **************************************************************************/
 
 struct TPLVCOLUMN *SortColInfo;	//ソート情報
+int SortColCnt;				//ソート対象カラム数
 struct TPLVCOLUMN *ColumnInfo = NULL;
 
 int DragItemIndex = -1;
@@ -75,6 +76,7 @@ extern int ProtocolCnt;
 
 extern int LvStyle;
 extern int LvSortFlag;
+extern int LvColCnt;
 extern int LvAutoSort;
 extern int LvDblclkUpDir;
 extern int LvWndStyle;
@@ -412,6 +414,15 @@ int CALLBACK CompareFunc(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort)
 	char tmp1[BUFSIZE], tmp2[BUFSIZE];
 	int ret, sfg, ghed;
 
+	if(lParam1 == 0 && lParam2 == 0){
+		return 0;
+	}
+	if(lParam1 == 0){
+		return -1;
+	}
+	if(lParam2 == 0){
+		return 1;
+	}
 	if(lParamSort == DAMMYSORT){
 		return 0;
 	}
@@ -419,12 +430,12 @@ int CALLBACK CompareFunc(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort)
 	sfg = (lParamSort < 0) ? 1 : 0;	//昇順／降順
 	ghed = (int)ABS(lParamSort) - 1;		//ソートを行うヘッダ
 
-	*buf1 = '\0';
-	*buf2 = '\0';
-
-	if(lParam1 == 0 || lParam2 == 0){
+	if(ghed != 100 && (SortColInfo == NULL || ghed < 0 || ghed >= SortColCnt)){
 		return 0;
 	}
+
+	*buf1 = '\0';
+	*buf2 = '\0';
 
 	if(ghed == 100){
 		//アイコン順にソート
@@ -486,15 +497,13 @@ int CALLBACK CompareFunc(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort)
 	CharLower(buf1);
 	CharLower(buf2);
 	ret = lstrcmp(buf1, buf2);
-
-	if(ret < 0 && sfg == 1){
-		return 1;
+	if(ret == 0){
+		return 0;
 	}
-	if(ret > 0 && sfg == 0){
-		return 1;
+	if(ret < 0){
+		return (sfg == 1) ? 1 : -1;
 	}
-
-	return -1;
+	return (sfg == 0) ? 1 : -1;
 }
 
 
@@ -1357,6 +1366,7 @@ void ListView_ShowItem(HWND hWnd, HTREEITEM hItem)
 		//アイテムをソート
 		ListView_SetRedraw(hListView, LDF_NODRAW);
 		SortColInfo = ColumnInfo;
+		SortColCnt = LvColCnt;
 		ListView_SortItems(hListView, CompareFunc, LvSortFlag);
 		ListView_SortSelect(hListView, LvSortFlag);
 
@@ -1599,10 +1609,15 @@ int ListView_MenuSort(HWND hWnd, int i)
 {
 	struct TPTREE *tpTreeInfo;
 
+	if(i != 100 && (i < 0 || i >= LvColCnt)){
+		return 0;
+	}
 	WaitCursor(TRUE);
 
+	ListView_SortClear(GetDlgItem(hWnd, WWWC_LIST), LvSortFlag);
 	LvSortFlag = (ABS(LvSortFlag) == (i + 1)) ? (LvSortFlag * -1) : (i + 1);
 	SortColInfo = ColumnInfo;
+	SortColCnt = LvColCnt;
 	ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvSortFlag);
 	ListView_SortSelect(GetDlgItem(hWnd, WWWC_LIST), LvSortFlag);
 
