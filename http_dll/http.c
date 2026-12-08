@@ -101,6 +101,7 @@ extern char pServer[];
 extern int pPort;
 extern int pNoCache;
 extern int pUsePass;
+extern int PassProtect;
 extern char pUser[];
 extern char pPass[];
 
