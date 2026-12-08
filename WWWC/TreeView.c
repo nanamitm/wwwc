@@ -724,7 +724,7 @@ BOOL TreeView_IsRecyclerItem(HWND hTreeView, HTREEITEM hItem)
 	HTREEITEM cItem;
 
 	cItem = hItem;
-	while(cItem != RootItem){
+	while(cItem != NULL && cItem != RootItem){
 		if(cItem == RecyclerItem){
 			//ごみ箱の場合
 			return TRUE;
@@ -1242,7 +1242,7 @@ static void TreeView_SetParentIcon(HWND hWnd, HTREEITEM hItem, int Icon)
 	HTREEITEM pItem;
 
 	pItem = TreeView_GetParent(GetDlgItem(hWnd, WWWC_TREE), hItem);
-	while(pItem != RootItem && pItem != RecyclerItem){
+	while(pItem != NULL && pItem != RootItem && pItem != RecyclerItem){
 		TmptpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), pItem);
 		if(TmptpTreeInfo != NULL){
 			if((TmptpTreeInfo->Icon & Icon) != 0){
@@ -1272,7 +1272,7 @@ static void TreeView_DeleteParentIcon(HWND hWnd, HTREEITEM hItem, int Icon1, int
 
 	pItem = hItem;
 
-	while(pItem != RootItem && pItem != RecyclerItem){
+	while(pItem != NULL && pItem != RootItem && pItem != RecyclerItem){
 		cItem = TreeView_GetChild(GetDlgItem(hWnd, WWWC_TREE), pItem);
 		while(cItem != NULL){
 			TmptpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), cItem);
@@ -1614,7 +1614,7 @@ static void TreeView_SetHistory(HTREEITEM NewItem)
 	if(HistoryIndex < HISTORYCNT){
 		HistoryIndex++;
 		HistoryItem[HistoryIndex] = NewItem;
-		for(i = HistoryIndex + 1; i < HISTORYCNT; i++){
+		for(i = HistoryIndex + 1; i <= HISTORYCNT; i++){
 			HistoryItem[i] = NULL;
 		}
 		return;
@@ -1643,10 +1643,10 @@ BOOL TreeView_CheckHistory(HWND hWnd, BOOL NextFlag)
 	i = HistoryIndex;
 
 	if(NextFlag == TRUE){
-		for(i = HistoryIndex + 1; i < HISTORYCNT &&
+		for(i = HistoryIndex + 1; i <= HISTORYCNT &&
 			(HistoryItem[i] == NULL || HistoryItem[i] == hItem ||
 			IsTreeItem(hWnd, HistoryItem[i]) == FALSE); i++);
-		if(i >= HISTORYCNT) return FALSE;
+		if(i > HISTORYCNT) return FALSE;
 	}else{
 		for(i = HistoryIndex - 1; i > 0 &&
 			(HistoryItem[i] == NULL || HistoryItem[i] == hItem ||
@@ -1677,10 +1677,10 @@ BOOL TreeView_PrevHistory(HWND hWnd)
 		IsTreeItem(hWnd, HistoryItem[i]) == FALSE); i--);
 	if(i <= 0) return FALSE;
 
+	HistoryIndex = i;
 	HistoryFlag = TRUE;
 	ret = (BOOL)TreeView_SelectItem(GetDlgItem(hWnd, WWWC_TREE), HistoryItem[i]);
 	HistoryFlag = FALSE;
-	HistoryIndex = i;
 
 	if(ret == FALSE){
 		return TreeView_PrevHistory(hWnd);
@@ -1704,15 +1704,15 @@ BOOL TreeView_NextHistory(HWND hWnd)
 	BOOL ret;
 
 	hItem = TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE));
-	for(i = HistoryIndex + 1; i < HISTORYCNT &&
+	for(i = HistoryIndex + 1; i <= HISTORYCNT &&
 		(HistoryItem[i] == NULL || HistoryItem[i] == hItem ||
 		IsTreeItem(hWnd, HistoryItem[i]) == FALSE); i++);
-	if(i >= HISTORYCNT) return FALSE;
+	if(i > HISTORYCNT) return FALSE;
 
+	HistoryIndex = i;
 	HistoryFlag = TRUE;
 	ret = (BOOL)TreeView_SelectItem(GetDlgItem(hWnd, WWWC_TREE), HistoryItem[i]);
 	HistoryFlag = FALSE;
-	HistoryIndex = i;
 
 	if(ret == FALSE){
 		return TreeView_NextHistory(hWnd);

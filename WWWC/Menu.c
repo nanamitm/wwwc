@@ -193,7 +193,6 @@ void SetEnableMenu(HWND hWnd)
 	Item = 0;
 	CheckItem = 0;
 	Recy = 0;
-	CheckFolder = 0;
 
 	if(UndoType != CheckUndo()){
 		UndoType = CheckUndo();
