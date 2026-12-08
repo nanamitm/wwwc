@@ -783,7 +783,7 @@ static BOOL EmitAttr(ARCHIVE_BUF *b, ATTR *a, int action, int type, const char *
 }
 
 static const char *FindCommentEnd(const char *p, const char *end);
-static const char *FindRawEnd(const char *p, const char *end, const char *tag);
+static const char *FindEndTag(const char *p, const char *end, const char *tag);
 
 /* <base href> を取得する */
 static void GetBaseHref(const char *html, const char *end, const char *url, char *ret, int size)
@@ -823,7 +823,7 @@ static void GetBaseHref(const char *html, const char *end, const char *url, char
 			p++;
 			continue;
 		}
-		if(EqI(name, nlen, "base") == TRUE){
+		if(EqualI(name, nlen, "base") == TRUE){
 			if((a = FindAttr(attr, cnt, "href")) != NULL && (v = AttrValue(a)) != NULL){
 				char *abs = (char *)HeapAlloc(GetProcessHeap(), 0, ARCHIVE_URL_MAX + 1);
 				if(abs != NULL && Archive_ResolveUrl(url, v, abs, ARCHIVE_URL_MAX + 1) == TRUE){
@@ -833,16 +833,16 @@ static void GetBaseHref(const char *html, const char *end, const char *url, char
 				HeapFree(GetProcessHeap(), 0, v);
 				return;
 			}
-		}else if(EqI(name, nlen, "script") == TRUE){
-			q = FindRawEnd(q, end, "script");
-		}else if(EqI(name, nlen, "style") == TRUE){
-			q = FindRawEnd(q, end, "style");
-		}else if(EqI(name, nlen, "textarea") == TRUE){
-			q = FindRawEnd(q, end, "textarea");
-		}else if(EqI(name, nlen, "title") == TRUE){
-			q = FindRawEnd(q, end, "title");
-		}else if(EqI(name, nlen, "xmp") == TRUE){
-			q = FindRawEnd(q, end, "xmp");
+		}else if(EqualI(name, nlen, "script") == TRUE){
+			q = FindEndTag(q, end, "script");
+		}else if(EqualI(name, nlen, "style") == TRUE){
+			q = FindEndTag(q, end, "style");
+		}else if(EqualI(name, nlen, "textarea") == TRUE){
+			q = FindEndTag(q, end, "textarea");
+		}else if(EqualI(name, nlen, "title") == TRUE){
+			q = FindEndTag(q, end, "title");
+		}else if(EqualI(name, nlen, "xmp") == TRUE){
+			q = FindEndTag(q, end, "xmp");
 		}
 		p = q;
 	}
