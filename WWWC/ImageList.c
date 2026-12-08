@@ -97,9 +97,11 @@ int ImageListFileIconAdd(HIMAGELIST IconList, char *FileName, UINT uFlags, int I
 	}
 	if(hIcon == NULL){
 		IconFlag = SHGFI_ICON | ((IconSize == SICONSIZE) ? SHGFI_SMALLICON : SHGFI_LARGEICON) | uFlags;
+		ZeroMemory(&shfi, sizeof(SHFILEINFO));
 		//アイコンが取得されていない場合はリソースから読み込む
-		SHGetFileInfo(FileName, SHGFI_USEFILEATTRIBUTES, &shfi, sizeof(SHFILEINFO), IconFlag);
-		hIcon = shfi.hIcon;
+		if(SHGetFileInfo(FileName, 0, &shfi, sizeof(SHFILEINFO), IconFlag) != 0){
+			hIcon = shfi.hIcon;
+		}
 	}
 	if(hIcon == NULL){
 		hIcon = (HICON)LoadImage(g_hinst, MAKEINTRESOURCE(IDI_ICON_NON), IMAGE_ICON, IconSize, IconSize, 0);
