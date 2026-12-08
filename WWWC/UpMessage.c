@@ -132,6 +132,7 @@ static INT_PTR UpMessageMain(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 static int UpBusy = 0;
 static BOOL UpPendingInit = FALSE;
 static BOOL UpPendingFree = FALSE;
+static BOOL UpPendingClose = FALSE;
 
 
 /******************************************************************************
@@ -159,8 +160,7 @@ BOOL AddUpItem(struct TPITEM *NewItemInfo)
 		}
 		//既に同じアイテムが存在している場合は上書きを行う
 		if((*(UpItemList + i))->hItem == NewItemInfo->hItem &&
-			strcmp((*(UpItemList + i))->Title, NewItemInfo->Title) == 0 &&
-			strcmp((*(UpItemList + i))->CheckURL, NewItemInfo->CheckURL) == 0){
+			Item_IsSameKey(*(UpItemList + i), NewItemInfo) == TRUE){
 
 			FreeItemInfo(*(UpItemList + i), FALSE);
 			GlobalFree(*(UpItemList + i));
@@ -219,8 +219,7 @@ static BOOL CopyUPItem(void)
 			}
 			//既に同じアイテムが存在している場合は上書きを行う
 			if((*(ViewUpItemList + i))->hItem == (*(UpItemList + j))->hItem &&
-				strcmp((*(ViewUpItemList + i))->Title, (*(UpItemList + j))->Title) == 0 &&
-				strcmp((*(ViewUpItemList + i))->CheckURL, (*(UpItemList + j))->CheckURL) == 0){
+				Item_IsSameKey(*(ViewUpItemList + i), *(UpItemList + j)) == TRUE){
 
 				FreeItemInfo(*(ViewUpItemList + i), FALSE);
 				GlobalFree(*(ViewUpItemList + i));
@@ -551,6 +550,9 @@ BOOL FindInitSubIcon(HWND hDlg, struct TPITEM *tpItemInfo)
 	int cnt;
 	int i;
 
+	if(tpItemInfo == NULL){
+		return FALSE;
+	}
 	cnt = ListView_GetItemCount(GetDlgItem(hDlg, WWWC_LIST));
 	for(i = 0; i < cnt; i++){
 		TmpItemInfo = (struct TPITEM *)ListView_GetlParam(GetDlgItem(hDlg, WWWC_LIST), i);
@@ -558,8 +560,7 @@ BOOL FindInitSubIcon(HWND hDlg, struct TPITEM *tpItemInfo)
 			continue;
 		}
 		if(tpItemInfo == TmpItemInfo || (tpItemInfo->hItem == TmpItemInfo->hItem &&
-			strcmp(tpItemInfo->Title, TmpItemInfo->Title) == 0 &&
-			strcmp(tpItemInfo->CheckURL, TmpItemInfo->CheckURL) == 0)){
+			Item_IsSameKey(tpItemInfo, TmpItemInfo) == TRUE)){
 			InitSubIcon(hDlg, i);
 			return TRUE;
 		}
@@ -1238,7 +1239,8 @@ void ExeAction(HWND hDlg, WPARAM wParam)
 	}
 
 	id = LOWORD(wParam) - ID_MENU_TOOL_ACTION;
-	if(LOWORD(wParam) < ID_MENU_TOOL_ACTION || LOWORD(wParam) >= (ID_MENU_TOOL_ACTION + MENU_MAX)){
+	if(LOWORD(wParam) < ID_MENU_TOOL_ACTION || LOWORD(wParam) >= (ID_MENU_TOOL_ACTION + MENU_MAX) ||
+		ToolList == NULL || id < 0 || id >= ToolListCnt){
 		return;
 	}
 
@@ -1350,6 +1352,14 @@ INT_PTR CALLBACK UpMessageProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
 	case WM_UP_FREE:
 		if(UpBusy > 0){
 			UpPendingFree = TRUE;
+			UpPendingInit = FALSE;
+			return TRUE;
+		}
+		break;
+
+	case WM_UP_CLOSE:
+		if(UpBusy > 0){
+			UpPendingClose = TRUE;
 			return TRUE;
 		}
 		break;
@@ -1365,13 +1375,20 @@ INT_PTR CALLBACK UpMessageProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
 		ret = UpMessageMain(hDlg, uMsg, wParam, lParam);
 		UpBusy--;
 		if(UpBusy == 0 && IsWindow(hDlg) != 0){
-			if(UpPendingFree == TRUE){
+			if(UpPendingClose == TRUE){
+				UpPendingClose = FALSE;
 				UpPendingFree = FALSE;
-				SendMessage(hDlg, WM_UP_FREE, 0, 0);
-			}
-			if(UpPendingInit == TRUE){
 				UpPendingInit = FALSE;
-				PostMessage(hDlg, WM_UP_INIT, 0, 0);
+				PostMessage(hDlg, WM_UP_CLOSE, 0, 0);
+			}else{
+				if(UpPendingFree == TRUE){
+					UpPendingFree = FALSE;
+					SendMessage(hDlg, WM_UP_FREE, 0, 0);
+				}
+				if(UpPendingInit == TRUE){
+					UpPendingInit = FALSE;
+					PostMessage(hDlg, WM_UP_INIT, 0, 0);
+				}
 			}
 		}
 		return ret;
