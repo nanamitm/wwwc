@@ -104,6 +104,7 @@ extern struct TPITEM **UpItemList;
 extern int UpItemListCnt;
 
 extern struct TPLVCOLUMN *SortColInfo;
+extern int SortColCnt;
 extern struct TPLVCOLUMN *ColumnInfo;
 extern struct TPLVCOLUMN *upColumnInfo;
 extern struct TPLVCOLUMN *FindColumnInfo;
@@ -640,6 +641,7 @@ static LRESULT ListViewHeaderNotifyProc(HWND hWnd, LPARAM lParam, struct TPLVCOL
 		//ソートの設定
 		LvSortFlag = (ABS(LvSortFlag) == (phd->iItem + 1)) ? (LvSortFlag * -1) : (phd->iItem + 1);
 		SortColInfo = ColInfo;
+		SortColCnt = Header_GetItemCount(phd->hdr.hwndFrom);
 		//ソート
 		ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvSortFlag);
 		ListView_SortSelect(GetDlgItem(hWnd, WWWC_LIST), LvSortFlag);
@@ -1727,6 +1729,7 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 
 				WaitCursor(TRUE);
 				SortColInfo = ColumnInfo;
+				SortColCnt = LvColCnt;
 				ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvSortFlag);
 				ListView_SortSelect(GetDlgItem(hWnd, WWWC_LIST), LvSortFlag);
 

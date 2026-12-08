@@ -69,6 +69,7 @@ extern HTREEITEM RootItem;
 extern HTREEITEM DgdpItem;
 extern struct TP_PROTOCOL *tpProtocol;
 extern struct TPLVCOLUMN *SortColInfo;
+extern int SortColCnt;
 extern BOOL WWWCDropFlag;
 extern UINT WWWC_ClipFormat;
 extern HMENU hPOPUP;
@@ -494,6 +495,7 @@ static LRESULT UpListViewHeaderNotifyProc(HWND hWnd, LPARAM lParam, struct TPLVC
 		LvUPSortFlag = (ABS(LvUPSortFlag) == (phd->iItem + 1))
 			? (LvUPSortFlag * -1) : (phd->iItem + 1);
 		SortColInfo = ColInfo;
+		SortColCnt = Header_GetItemCount(phd->hdr.hwndFrom);
 		ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvUPSortFlag);
 
 		//アイテム情報の再設定
@@ -925,6 +927,7 @@ static void ShowUpMessage(HWND hDlg)
 	//自動ソート
 	if(CheckUPItemAutoSort == 1){
 		SortColInfo = upColumnInfo;
+		SortColCnt = Header_GetItemCount(ListView_GetHeader(GetDlgItem(hDlg, WWWC_LIST)));
 		ListView_SortItems(GetDlgItem(hDlg, WWWC_LIST), CompareFunc, LvUPSortFlag);
 
 		//アイテム情報の再設定
