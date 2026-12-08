@@ -439,7 +439,7 @@ int LresultCmp(char *Oldbuf, char *Newbuf)
 		/* 更新マークを除去する */
 		len--;
 	}
-	if(lstrcmpn(Oldbuf, Newbuf, len) != 0){
+	if(lstrlen(Newbuf) != len || lstrcmpn(Oldbuf, Newbuf, len) != 0){
 		/* 更新マークを付ける */
 		lstrcat(Newbuf, "*");
 		return 1;
@@ -1135,6 +1135,9 @@ static BOOL GetTagType(char *t, char *type, char *ret)
 			if(*t == '\"'){
 				t++;
 				for(; *t != '\"' && *t != '\0'; t++);
+				if(*t == '\0'){
+					break;
+				}
 			}
 		}
 	}
@@ -1550,25 +1553,23 @@ void ConvHTMLChar(char *buf)
 
 void DateAdd(SYSTEMTIME *sTime, int time)
 {
-	struct tm ltime;
+	FILETIME ft;
+	ULARGE_INTEGER ui;
+	LONGLONG delta;
 
-	memset(&ltime, 0, sizeof(struct tm));
-
-	ltime.tm_year = sTime->wYear - 1900;
-	ltime.tm_mon = sTime->wMonth - 1;
-	ltime.tm_mday = sTime->wDay;
-	ltime.tm_hour = sTime->wHour + time;
-	ltime.tm_min = sTime->wMinute;
-	ltime.tm_sec = sTime->wSecond;
-
-	mktime(&ltime);
-
-	sTime->wYear = ltime.tm_year + 1900;
-	sTime->wMonth = ltime.tm_mon + 1;
-	sTime->wDay = ltime.tm_mday;
-	sTime->wHour = ltime.tm_hour;
-	sTime->wMinute = ltime.tm_min;
-	sTime->wSecond = ltime.tm_sec;
+	if(SystemTimeToFileTime(sTime, &ft) == FALSE){
+		return;
+	}
+	ui.LowPart = ft.dwLowDateTime;
+	ui.HighPart = ft.dwHighDateTime;
+	delta = (LONGLONG)time * 3600LL * 10000000LL;
+	if(delta < 0 && ui.QuadPart < (ULONGLONG)(-delta)){
+		return;
+	}
+	ui.QuadPart += (ULONGLONG)delta;
+	ft.dwLowDateTime = ui.LowPart;
+	ft.dwHighDateTime = ui.HighPart;
+	FileTimeToSystemTime(&ft, sTime);
 }
 
 
@@ -1811,9 +1812,10 @@ int CreateDateTime(char *ret)
 
 void eBase(char *buf, char *ret)
 {
-	char tmp, tmp2;
+	const unsigned char *p = (const unsigned char *)buf;
 	char *r;
-	int c, i;
+	unsigned int b0, b1, b2;
+	int i;
 	const char Base[] =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		"abcdefghijklmnopqrstuvwxyz"
@@ -1821,45 +1823,27 @@ void eBase(char *buf, char *ret)
 
 	i = 0;
 	r = ret;
-	while(*(buf + i) != '\0'){
-		c = (*(buf + i) & 0xFC) >> 2;
-		*(r++) = *(Base + c);
-		i++;
+	while(p[i] != '\0'){
+		b0 = p[i++];
+		*(r++) = Base[(b0 & 0xFC) >> 2];
 
-		if(*(buf + i) == '\0'){
-			*(buf + i) = 0;
-			tmp2 = (char)(*(buf + i - 1) << 4) & 0x30;
-			tmp = (char)(*(buf + i) >> 4) & 0xF;
-			c = tmp2 | tmp;
-			*(r++) = *(Base + c);
+		if(p[i] == '\0'){
+			*(r++) = Base[(b0 & 0x03) << 4];
 			*(r++) = '=';
 			*(r++) = '=';
 			break;
 		}
-		tmp2 = (char)(*(buf + i - 1) << 4) & 0x30;
-		tmp = (char)(*(buf + i) >> 4) & 0xF;
-		c = tmp2 | tmp;
-		*(r++) = *(Base + c);
+		b1 = p[i++];
+		*(r++) = Base[((b0 & 0x03) << 4) | ((b1 & 0xF0) >> 4)];
 
-		if(*(buf + i + 1) == '\0'){
-			*(buf + i + 1) = 0;
-			tmp2 = (char)(*(buf + i) << 2) & 0x3C;
-			tmp = (char)(*(buf + i + 1) >> 6) & 0x3;
-			c = tmp2 | tmp;
-			*(r++) = *(Base + c);
+		if(p[i] == '\0'){
+			*(r++) = Base[(b1 & 0x0F) << 2];
 			*(r++) = '=';
 			break;
 		}
-
-		tmp2 = (char)(*(buf + i) << 2) & 0x3C;
-		tmp = (char)(*(buf + i + 1) >> 6) & 0x3;
-		c = tmp2 | tmp;
-		*(r++) = *(Base + c);
-		i++;
-
-		c = *(buf + i) & 0x3F;
-		*(r++) = *(Base + c);
-		i++;
+		b2 = p[i++];
+		*(r++) = Base[((b1 & 0x0F) << 2) | ((b2 & 0xC0) >> 6)];
+		*(r++) = Base[b2 & 0x3F];
 	}
 	*r = '\0';
 }
