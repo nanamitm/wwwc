@@ -1527,8 +1527,10 @@ INT_PTR CALLBACK SetToolProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_GETCHECKLIST:
 	case WM_GETCHECKLISTCNT:
 	case WM_GETMAINITEM:
+	case WM_GETDARKMODE:
 	case WM_WWWC_GETINI:
 	case WM_WWWC_PUTINI:
+	case WM_WWWC_GETINIPATH:
 	case WM_FOLDER_SAVE:
 	case WM_FOLDER_LOAD:
 	case WM_FOLDER_GETPATH:
@@ -1536,7 +1538,9 @@ INT_PTR CALLBACK SetToolProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_FOLDER_SELECT:
 	case WM_ITEMEXEC:
 	case WM_ITEMINIT:
-		return SendMessage(WWWCWnd, uMsg, wParam, lParam);
+	case WM_DOEVENTS:
+		SetWindowLongPtr(hDlg, DWLP_MSGRESULT, SendMessage(WWWCWnd, uMsg, wParam, lParam));
+		return TRUE;
 
 	default:
 		return FALSE;
