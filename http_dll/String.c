@@ -439,7 +439,7 @@ int LresultCmp(char *Oldbuf, char *Newbuf)
 		/* 更新マークを除去する */
 		len--;
 	}
-	if(len == 0 || lstrlen(Newbuf) != len || lstrcmpn(Oldbuf, Newbuf, len) != 0){
+	if(lstrlen(Newbuf) != len || lstrcmpn(Oldbuf, Newbuf, len) != 0){
 		/* 更新マークを付ける */
 		lstrcat(Newbuf, "*");
 		return 1;
