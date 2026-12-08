@@ -355,8 +355,8 @@ void ErrMsg(HWND hWnd, int ErrCode, char *Title)
 	p = (Title == NULL) ? "Error" : Title;
 
 	//エラーコードから文字列を取得
-	if(FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
-		NULL, ErrCode, 0, (LPTSTR)&ErrStr, BUFSIZE - 1, NULL) == 0 || ErrStr == NULL){
+	if(FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+		NULL, ErrCode, 0, (LPTSTR)&ErrStr, 0, NULL) == 0 || ErrStr == NULL){
 		wsprintf(buf, "Error (%d)", ErrCode);
 		MessageBox(hWnd, buf, p, MB_ICONEXCLAMATION);
 		return;
@@ -443,7 +443,8 @@ int FileSelect(HWND hDlg,char *oFile,char *oFilter,char *oTitle,char *ret,char *
 	char filter[BUFSIZE];
 	char *p;
 
-	lstrcpy(tmp, oFile);
+	ZeroMemory(&of, sizeof(of));
+	lstrcpyn(tmp, (oFile != NULL) ? oFile : "", BUFSIZE);
 
 	//フィルタの区切りの '|' を '\0' に置き換える (終端は '\0' を2つ)
 	lstrcpyn(filter, oFilter, BUFSIZE - 1);
