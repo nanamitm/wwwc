@@ -480,9 +480,27 @@ static char *GetTitle(char *buf)
 	ConvHTMLChar(ret);
 	DelCtrlChar(ret);
 
-	//長いタイトルは最大の長さまでに切り詰める (2バイト文字の途中では切らない)
+	//長いタイトルは最大の長さまでに切り詰める (UTF-8 文字の途中では切らない)
 	for(p = ret; *p != '\0'; p += n){
-		n = (IS_LEAD_BYTE(p)) ? 2 : 1;
+		unsigned char c = (unsigned char)*p;
+		int k;
+		if((c & 0x80) == 0){
+			n = 1;
+		}else if((c & 0xE0) == 0xC0){
+			n = 2;
+		}else if((c & 0xF0) == 0xE0){
+			n = 3;
+		}else if((c & 0xF8) == 0xF0){
+			n = 4;
+		}else{
+			n = 1;
+		}
+		for(k = 1; k < n; k++){
+			if(p[k] == '\0'){
+				n = k;
+				break;
+			}
+		}
 		if(p - ret + n > TITLE_MAX - 1){
 			*p = '\0';
 			break;
@@ -1100,7 +1118,9 @@ static int HeaderFunc(HWND hWnd, struct TPITEM *tpItemInfo)
 				if(tpItemInfo->Option1 == NULL || *tpItemInfo->Option1 == '\0'){
 					if(tpItemInfo->Option1 != NULL) GlobalFree(tpItemInfo->Option1);
 					tpItemInfo->Option1 = (char *)GlobalAlloc(GPTR, 2);
-					lstrcpy(tpItemInfo->Option1, "1");
+					if(tpItemInfo->Option1 != NULL){
+						lstrcpy(tpItemInfo->Option1, "1");
+					}
 				}else{
 					*tpItemInfo->Option1 = '1';
 				}
@@ -1684,7 +1704,7 @@ static BOOL CheckServer(HWND hWnd, char *RealServer)
 		return FALSE;
 	}
 	for(i = 0; i < j; i++){
-		if(*(CheckItemList + i) == NULL){
+		if(*(CheckItemList + i) == NULL || (*(CheckItemList + i))->CheckURL == NULL){
 			continue;
 		}
 		SvName = (char *)HeapAlloc(GetProcessHeap(), 0, lstrlen((*(CheckItemList + i))->CheckURL) + 1);
@@ -2082,6 +2102,8 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 	//Referer
 	if(GetOptionString(tpItemInfo->Option2, referer, OP2_REFERER) == FALSE){
 		*referer = '\0';
+	}else{
+		DelCrLf(referer);
 	}
 	//User-Agent
 	if(GetOptionString(tpItemInfo->Option2, ua, OP2_USERAGENT) == TRUE){
@@ -2149,8 +2171,13 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 		GetOptionInt(tpItemInfo->Option1, OP1_MD5) == 0 &&
 		GetOptionInt(tpItemInfo->Option1, OP1_NOTAGSIZE) == 0){
 		//GETで更新日でチェックする場合は強制的にIMSを発行
-		s = iStrCpyW(s, "\r\nIf-Modified-Since: ");
-		s = iStrCpyW(s, tpItemInfo->DLLData1);
+		{
+			char ims[BUFSIZE];
+			lstrcpyn(ims, tpItemInfo->DLLData1, BUFSIZE);
+			DelCrLf(ims);
+			s = iStrCpyW(s, "\r\nIf-Modified-Since: ");
+			s = iStrCpyW(s, ims);
+		}
 	}
 	//キャッシュ制御
 	if(tpHTTP->ProxyName != NULL && pNoCache == 1){
@@ -2239,13 +2266,14 @@ static HINTERNET GetRequestHandle(struct TPHTTP *tpHTTP, void **field)
 static void PostProgress(struct TPHTTP *tpHTTP)
 {
 	DWORD tick = GetTickCount();
+	HWND hwnd = hNotifyWnd;
 
-	if(tick - tpHTTP->ProgressTick < 200){
+	if(hwnd == NULL || tick - tpHTTP->ProgressTick < 200){
 		return;
 	}
 	tpHTTP->ProgressTick = tick;
 	InterlockedIncrement(&tpHTTP->RefCnt);
-	if(PostMessage(hNotifyWnd, WM_HTTP_PROGRESS, (WPARAM)tpHTTP->Size, (LPARAM)tpHTTP) == FALSE){
+	if(PostMessage(hwnd, WM_HTTP_PROGRESS, (WPARAM)tpHTTP->Size, (LPARAM)tpHTTP) == FALSE){
 		ReleaseHTTP(tpHTTP);
 	}
 }
@@ -2901,8 +2929,11 @@ static BOOL WriteInternetShortcut(char *URL, char *path)
 	DWORD ret;
 	int len;
 
+	if(URL == NULL || strchr(URL, '\r') != NULL || strchr(URL, '\n') != NULL){
+		return FALSE;
+	}
 	len = lstrlen(IS_STR) + lstrlen(URL) + 2;
-	p = buf = (char *)_alloca(len + 1);
+	p = buf = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)len + 1);
 	if(buf == NULL){
 		return FALSE;
 	}
@@ -2913,15 +2944,18 @@ static BOOL WriteInternetShortcut(char *URL, char *path)
 	/* ファイルを開く */
 	hFile = CreateFile(path, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if(hFile == NULL || hFile == (HANDLE)-1){
+		HeapFree(GetProcessHeap(), 0, buf);
 		return FALSE;
 	}
 	/* ファイルに書き込む */
 	if(WriteFile(hFile, buf, len, &ret, NULL) == FALSE){
 		CloseHandle(hFile);
+		HeapFree(GetProcessHeap(), 0, buf);
 		return FALSE;
 	}
 	/* ファイルを閉じる */
 	CloseHandle(hFile);
+	HeapFree(GetProcessHeap(), 0, buf);
 	return TRUE;
 }
 
@@ -3160,6 +3194,10 @@ __declspec(dllexport) int CALLBACK HTTP_GetInfo(struct TPPROTOCOLINFO *tpInfo)
 	lstrcpy(tpInfo->FileType, "url");	//	複数ある場合は \t で区切る 例) "txt\tdoc\tdat"
 
 	tpInfo->tpMenu = (struct TPPROTOCOLMENU *)GlobalAlloc(GPTR, sizeof(struct TPPROTOCOLMENU) * HTTP_MENU_CNT);
+	if(tpInfo->tpMenu == NULL){
+		tpInfo->tpMenuCnt = 0;
+		return -1;
+	}
 	tpInfo->tpMenuCnt = HTTP_MENU_CNT;
 
 	lstrcpy(tpInfo->tpMenu[i].Name, STR_GETINFO_HTTP_OPEN);

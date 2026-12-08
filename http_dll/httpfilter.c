@@ -92,8 +92,14 @@ static char *FindStr(char *buf, char *Str, int len, BOOL first, BOOL icase, char
 	for(p = q = buf; *p != '\0'; p++){
 		FilterWork++;
 		if(lag != NULL){
-			//p と同じ進み方で、len + 2 バイト以上手前の位置まで進める
-			for(; (n = q + (IS_LEAD_BYTE(q) ? 2 : 1)) + len + 2 <= p; q = n);
+			//p と同じ進み方で、len + 2 バイト以上手前の位置まで進める (UTF-8 文字境界を維持)
+			for(;;){
+				unsigned char uc = (unsigned char)*q;
+				int step = ((uc & 0x80) == 0) ? 1 : ((uc & 0xE0) == 0xC0) ? 2 : ((uc & 0xF0) == 0xE0) ? 3 : ((uc & 0xF8) == 0xF0) ? 4 : 1;
+				n = q + step;
+				if(n + len + 2 > p) break;
+				q = n;
+			}
 			*lag = q;
 		}
 		//先頭の文字が明らかに違う場合は比較を省く
@@ -519,14 +525,14 @@ BOOL ReadFilterFile(char *cpath)
 	}
 	/* 確保するサイズの取得 */
 	fSizeLow = GetFileSize(hFile, &fSizeHigh);
-	if(fSizeLow == 0xFFFFFFFF){
+	if(fSizeLow == 0xFFFFFFFF || fSizeHigh != 0 || fSizeLow >= 0x7FFFFFFF){
 		CloseHandle(hFile);
 		return FALSE;
 	}
 	FileSize = (long)fSizeLow;
 
 	/* 読み取る領域の確保 */
-	buf = (char *)LocalAlloc(LMEM_FIXED, FileSize + 1);
+	buf = (char *)LocalAlloc(LMEM_FIXED, (SIZE_T)fSizeLow + 1);
 	if(buf == NULL){
 		CloseHandle(hFile);
 		return FALSE;
@@ -538,7 +544,8 @@ BOOL ReadFilterFile(char *cpath)
 		return FALSE;
 	}
 	CloseHandle(hFile);
-	*(buf + FileSize) = '\0';
+	FileSize = (long)ret;
+	*(buf + ret) = '\0';
 
 	//行数のカウント (CR、LF のどちらでも区切り、最後の行に改行が無くても数える)
 	FilterCount = 0;
@@ -574,7 +581,7 @@ BOOL ReadFilterFile(char *cpath)
 		}
 
 		if(*p != '\t'){
-			for(; *p != '\0' && *p != '\t'; p++){
+			for(; *p != '\0' && *p != '\t' && *p != '\r' && *p != '\n'; p++){
 				switch(*p)
 				{
 				//除去

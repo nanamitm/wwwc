@@ -304,6 +304,9 @@ static INT_PTR CALLBACK PropertyProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 		{
 		case IDOK:
 			tpItemInfo = GetItemInfo(GetParent(hDlg));
+			if(tpItemInfo == NULL){
+				break;
+			}
 
 			/* タイトルを設定する */
 			if(tpItemInfo->Title != NULL){
@@ -439,6 +442,9 @@ static INT_PTR CALLBACK PropertyCheckProc(HWND hDlg, UINT uMsg, WPARAM wParam, L
 	{
 	case WM_INITDIALOG:
 		tpItemInfo = GetItemInfo(GetParent(hDlg));
+		if(tpItemInfo == NULL){
+			break;
+		}
 
 		SendMessage(GetDlgItem(hDlg, IDC_EDIT_META_TYPE), EM_LIMITTEXT, BUFSIZE - 2, 0);
 		SendMessage(GetDlgItem(hDlg, IDC_EDIT_META_TYPENAME), EM_LIMITTEXT, BUFSIZE - 2, 0);
@@ -518,6 +524,9 @@ static INT_PTR CALLBACK PropertyCheckProc(HWND hDlg, UINT uMsg, WPARAM wParam, L
 
 		case IDOK:
 			tpItemInfo = GetItemInfo(GetParent(hDlg));
+			if(tpItemInfo == NULL){
+				break;
+			}
 
 			if(IsDlgButtonChecked(hDlg, IDC_CHECK_DATE) == 0 &&
 				IsDlgButtonChecked(hDlg, IDC_CHECK_SIZE) == 0 &&
@@ -595,6 +604,9 @@ static INT_PTR CALLBACK PropertyOptionProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 	{
 	case WM_INITDIALOG:
 		tpItemInfo = GetItemInfo(GetParent(hDlg));
+		if(tpItemInfo == NULL){
+			break;
+		}
 
 		/* アイテムの情報が空でない場合はアイテムの内容を表示する */
 		SendMessage(GetDlgItem(hDlg, IDC_EDIT_PROXY), EM_LIMITTEXT, BUFSIZE - 2, 0);
@@ -685,6 +697,9 @@ static INT_PTR CALLBACK PropertyOptionProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 
 		case IDOK:
 			tpItemInfo = GetItemInfo(GetParent(hDlg));
+			if(tpItemInfo == NULL){
+				break;
+			}
 
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PROXY), WM_GETTEXT, BUFSIZE - 1, (LPARAM)proxy);
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PROXY_PORT), WM_GETTEXT, BUFSIZE - 1, (LPARAM)port);
@@ -1002,6 +1017,7 @@ __declspec(dllexport) int CALLBACK HTTP_Property(HWND hWnd, struct TPITEM *tpIte
 		}
 	}
 
+	ZeroMemory(&psp, sizeof(PROPSHEETPAGE));
 	psp.dwSize = sizeof(PROPSHEETPAGE);
 	psp.dwFlags = PSP_DEFAULT;
 	psp.hInstance = ghinst;
@@ -1174,6 +1190,7 @@ __declspec(dllexport) int CALLBACK HTTP_ProtocolProperty(HWND hWnd)
 	PROPSHEETHEADER psh;
 	HPROPSHEETPAGE hpsp[2];
 
+	ZeroMemory(&psp, sizeof(PROPSHEETPAGE));
 	psp.dwSize = sizeof(PROPSHEETPAGE);
 	psp.dwFlags = PSP_DEFAULT;
 	psp.hInstance = ghinst;

@@ -909,19 +909,17 @@ int GetOptionInt(char *buf, int num)
 
 void DelCrLf(char *buf)
 {
-	char *p, *r, *ret;
+	char *p, *r;
 
-	ret = (char *)GlobalAlloc(GMEM_FIXED, lstrlen(buf) + 1);
-
-	for(p = buf, r = ret; *p != '\0'; p++){
+	if(buf == NULL){
+		return;
+	}
+	for(p = r = buf; *p != '\0'; p++){
 		if(*p != '\r' && *p != '\n'){
 			*(r++) = *p;
 		}
 	}
 	*r = '\0';
-
-	lstrcpy(buf, ret);
-	GlobalFree(ret);
 }
 
 
