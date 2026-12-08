@@ -76,6 +76,7 @@ extern int ProtocolCnt;
 
 extern int LvStyle;
 extern int LvSortFlag;
+extern int LvColCnt;
 extern int LvAutoSort;
 extern int LvDblclkUpDir;
 extern int LvWndStyle;
