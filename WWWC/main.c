@@ -598,6 +598,10 @@ static void RefreshIniFile(HWND hWnd)
 	EndProtocolNotify(TRUE);
 	FreeProtocol();
 
+	//EndWindow は現在の設定を ini に書き込むため、先に読み直して外部での変更を上書きしないようにする
+	GetINI();
+	GetProtocolInfo();
+
 	if(EndWindow(hWnd, 1, 1) == FALSE){
 		WaitCursor(FALSE);
 		return;
