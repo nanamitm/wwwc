@@ -490,11 +490,17 @@ void GetDateTime(char *fDay, char *fTime)
 
 	//フォーマットが設定されてない場合はシステムのフォーマットを使用する
 	//日付と時刻を連結して BUFSIZE に収まる長さにする
+	*fDay = '\0';
+	*fTime = '\0';
 	p = (*DateFormat == '\0') ? NULL : DateFormat;
-	GetDateFormat(0, 0, NULL, p, fDay, BUFSIZE / 2 - 1);
+	if(GetDateFormat(0, 0, NULL, p, fDay, BUFSIZE / 2 - 1) == 0 && p != NULL){
+		GetDateFormat(0, 0, NULL, NULL, fDay, BUFSIZE / 2 - 1);
+	}
 
 	p = (*TimeFormat == '\0') ? NULL : TimeFormat;
-	GetTimeFormat(0, 0, NULL, p, fTime, BUFSIZE / 2 - 1);
+	if(GetTimeFormat(0, 0, NULL, p, fTime, BUFSIZE / 2 - 1) == 0 && p != NULL){
+		GetTimeFormat(0, 0, NULL, NULL, fTime, BUFSIZE / 2 - 1);
+	}
 }
 
 
