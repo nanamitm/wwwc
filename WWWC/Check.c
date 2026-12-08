@@ -111,6 +111,9 @@ static int GetHandleToIndex(HANDLE hHnd)
 {
 	int i;
 
+	if(CheckItemList == NULL){
+		return -1;
+	}
 	for(i = 0;i < CheckListMax;i++){
 		if(*(CheckItemList + i) == NULL){
 			continue;
@@ -135,6 +138,9 @@ static int GetSocketToIndex(UINT_PTR Soc)
 {
 	int i;
 
+	if(CheckItemList == NULL){
+		return -1;
+	}
 	for(i = 0;i < CheckListMax;i++){
 		if(*(CheckItemList + i) == NULL){
 			continue;
@@ -462,7 +468,7 @@ BOOL CheckIniProc(HWND hWnd, HTREEITEM hItem, int CheckFlag, int CheckType)
 	}
 	if(cnt == 0){
 		//チェックするアイテム無し
-		if(hItem == NULL){
+		if(hItem != NULL){
 			TreeView_FreeItem(hWnd, hItem, 1);
 		}
 		return FALSE;
@@ -1046,7 +1052,7 @@ int GethostMsg(HWND hWnd, WPARAM wParam, LPARAM lParam)
 		InitCheckItemList(hWnd, tpItemInfo);
 		return 0;
 	}
-	if((tpProtocol + ProtocolIndex)->Func_Gethost == NULL){
+	if((tpProtocol + ProtocolIndex)->lib != NULL && (tpProtocol + ProtocolIndex)->Func_Gethost == NULL){
 		wsprintf(buf, "%sGethost", (tpProtocol + ProtocolIndex)->FuncHeader);
 		(tpProtocol + ProtocolIndex)->Func_Gethost = (PROTOCOL_SOCKET_FUNC)GetProcAddress((HMODULE)(tpProtocol + ProtocolIndex)->lib, buf);
 	}
@@ -1095,7 +1101,7 @@ int SelectMsg(HWND hWnd, WPARAM wParam, LPARAM lParam)
 		InitCheckItemList(hWnd, tpItemInfo);
 		return 0;
 	}
-	if((tpProtocol + ProtocolIndex)->Func_Select == NULL){
+	if((tpProtocol + ProtocolIndex)->lib != NULL && (tpProtocol + ProtocolIndex)->Func_Select == NULL){
 		wsprintf(buf, "%sSelect", (tpProtocol + ProtocolIndex)->FuncHeader);
 		(tpProtocol + ProtocolIndex)->Func_Select = (PROTOCOL_SOCKET_FUNC)GetProcAddress((HMODULE)(tpProtocol + ProtocolIndex)->lib, buf);
 	}
@@ -1289,7 +1295,10 @@ void ListCancelItem(HWND hWnd)
 
 		}else{
 			//フォルダの場合は再帰する
-			TreeCancelItem(hWnd, TreeView_GetIndexToItem(GetDlgItem(hWnd, WWWC_TREE), hItem, i), 0);
+			HTREEITEM subItem = TreeView_GetIndexToItem(GetDlgItem(hWnd, WWWC_TREE), hItem, i);
+			if(subItem != NULL){
+				CallTreeItem(hWnd, subItem, TreeCancelItem, 0);
+			}
 		}
 	}
 
@@ -1460,6 +1469,7 @@ void CheckEndProc(HWND hWnd)
 	}
 	GlobalFree(CheckItemList);
 	CheckItemList = NULL;
+	CheckListMax = 0;
 
 	//メニューの状態の設定
 	SetEnableMenu(hWnd);
