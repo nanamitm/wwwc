@@ -1240,7 +1240,7 @@ int FileSelect(HWND hDlg, char *oFile, char *oFilter, char *oTitle, char *ret, c
 #define CMDVALUE_URL			1
 #define CMDVALUE_TEXT			2
 
-static int CopyCommandValue(char *ret, int pos, int size, const char *t, int ValueType)
+static int CopyCommandValue(char *ret, int pos, int size, const char *t, int ValueType, char next)
 {
 	const char *start = t;
 	const char *s;
@@ -1261,8 +1261,8 @@ static int CopyCommandValue(char *ret, int pos, int size, const char *t, int Val
 			pos++;
 		}
 	}
-	if(ValueType == CMDVALUE_TEXT){
-		//末尾のバックスラッシュが閉じ引用符をエスケープしないよう二重化する
+	if(ValueType == CMDVALUE_TEXT && next == '"'){
+		//引用符で囲まれている場合は末尾のバックスラッシュが閉じ引用符をエスケープしないよう二重化する
 		const char *end = t;
 		while(end > start && *(end - 1) == '\\'){
 			if(ret != NULL && pos < size - 1){
@@ -1304,7 +1304,7 @@ static int SetExecCommandLine(HWND hWnd, char *buf, char *ret, int size, struct 
 	for(p = buf;*p != '\0';p++){
 		if(*p != '%'){
 			char one[2] = { *p, '\0' };
-			pos = CopyCommandValue(ret, pos, size, one, CMDVALUE_NONE);
+			pos = CopyCommandValue(ret, pos, size, one, CMDVALUE_NONE, '\0');
 			continue;
 		}
 		p++;
@@ -1426,7 +1426,7 @@ static int SetExecCommandLine(HWND hWnd, char *buf, char *ret, int size, struct 
 			break;
 		}
 		if(t != NULL){
-			pos = CopyCommandValue(ret, pos, size, t, ValueType);
+			pos = CopyCommandValue(ret, pos, size, t, ValueType, *(p + 1));
 		}
 	}
 	if(ret != NULL && size > 0){
