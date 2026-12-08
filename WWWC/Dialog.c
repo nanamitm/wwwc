@@ -88,6 +88,10 @@ static HPALETTE SetPalette(HWND hWnd, LPBITMAPINFOHEADER lpBi)
 		return NULL;
 	}
 	lpPal = (LPLOGPALETTE)GlobalLock(hPal);
+	if(lpPal == NULL){
+		GlobalFree(hPal);
+		return NULL;
+	}
 
 	lpPal->palVersion = 0x300;
 	lpPal->palNumEntries = (WORD)dwClrUsed;
@@ -101,10 +105,10 @@ static HPALETTE SetPalette(HWND hWnd, LPBITMAPINFOHEADER lpBi)
 		(lpPal->palPalEntry + i)->peBlue = lpRGB->rgbBlue;
 		(lpPal->palPalEntry + i)->peFlags = 0;
 	}
-	GlobalUnlock(hPal);
-
 	//パレットの作成
 	hPalette = CreatePalette(lpPal);
+
+	GlobalUnlock(hPal);
 
 	GlobalFree(hPal);
 	return hPalette;
@@ -417,8 +421,8 @@ INT_PTR CALLBACK AniProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		BitBlt(hdc,
 			ps.rcPaint.left,
 			ps.rcPaint.top,
-			ps.rcPaint.right,
-			ps.rcPaint.bottom,
+			ps.rcPaint.right - ps.rcPaint.left,
+			ps.rcPaint.bottom - ps.rcPaint.top,
 			mdc,
 			ps.rcPaint.left + (Step * STEPSIZE),
 			ps.rcPaint.top,

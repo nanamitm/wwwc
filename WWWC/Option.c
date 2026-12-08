@@ -111,10 +111,22 @@ static void init_themes(void)
 ******************************************************************************/
 
 #ifdef OP_XP_STYLE
+typedef HTHEME (WINAPI *OPENTHEMEDATA_FUNC)(HWND hwnd, LPCWSTR pszClassList);
+typedef HRESULT (WINAPI *CLOSETHEMEDATA_FUNC)(HTHEME hTheme);
+typedef HRESULT (WINAPI *DRAWTHEMEBACKGROUND_FUNC)(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT *pRect, const RECT *pClipRect);
+static OPENTHEMEDATA_FUNC _OpenThemeData = NULL;
+static CLOSETHEMEDATA_FUNC _CloseThemeData = NULL;
+static DRAWTHEMEBACKGROUND_FUNC _DrawThemeBackground = NULL;
+
 static void themes_free(void)
 {
-	FreeLibrary(hModThemes);
-	hModThemes = NULL;
+	if(hModThemes != NULL){
+		FreeLibrary(hModThemes);
+		hModThemes = NULL;
+	}
+	_OpenThemeData = NULL;
+	_CloseThemeData = NULL;
+	_DrawThemeBackground = NULL;
 }
 #endif	//OP_XP_STYLE
 
@@ -128,13 +140,8 @@ static void themes_free(void)
 ******************************************************************************/
 
 #ifdef OP_XP_STYLE
-typedef HTHEME (WINAPI *OPENTHEMEDATA_FUNC)(HWND hwnd, LPCWSTR pszClassList);
-typedef HRESULT (WINAPI *CLOSETHEMEDATA_FUNC)(HTHEME hTheme);
-typedef HRESULT (WINAPI *DRAWTHEMEBACKGROUND_FUNC)(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT *pRect, const RECT *pClipRect);
-
 LONG_PTR open_theme(const HWND hWnd, const WCHAR *class_name)
 {
-	static OPENTHEMEDATA_FUNC _OpenThemeData = NULL;
 
 	if(hModThemes == NULL){
 		return 0;
@@ -172,7 +179,6 @@ LONG_PTR open_theme(const HWND hWnd, const WCHAR *class_name)
 #ifdef OP_XP_STYLE
 void close_theme(LONG_PTR hTheme)
 {
-	static CLOSETHEMEDATA_FUNC _CloseThemeData = NULL;
 
 	if(hModThemes == NULL){
 		return;
@@ -199,7 +205,6 @@ void close_theme(LONG_PTR hTheme)
 #ifdef OP_XP_STYLE
 BOOL draw_theme_scroll(LPDRAWITEMSTRUCT lpDrawItem, UINT i, LONG_PTR hTheme)
 {
-	static DRAWTHEMEBACKGROUND_FUNC _DrawThemeBackground = NULL;
 	DWORD state = 0;
 
 	if(hModThemes == NULL){
@@ -368,9 +373,14 @@ static INT_PTR CALLBACK OptionItemProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 		}
 		break;
 
+	case WM_DESTROY:
+		hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_SETICON, 0, 0);
+		if(hIcon != NULL){
+			DestroyIcon(hIcon);
+		}
+		break;
+
 	case WM_CLOSE:
-		hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_GETICON, 0, 0);
-		DestroyIcon(hIcon);
 		EndDialog(hDlg, FALSE);
 		break;
 
@@ -399,10 +409,6 @@ static INT_PTR CALLBACK OptionItemProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPAR
 
 			//コメント
 			AllocGetText(GetDlgItem(hDlg, IDC_EDIT_COMMENT), &tpItemInfo->Comment);
-
-			//アイコンの破棄
-			hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_GETICON, 0, 0);
-			DestroyIcon(hIcon);
 
 			EndDialog(hDlg, TRUE);
 			break;
@@ -584,6 +590,9 @@ static INT_PTR CALLBACK OptionFolderProc(HWND hDlg, UINT uMsg, WPARAM wParam, LP
 				hIcon = (HICON)LoadImage(g_hinst, MAKEINTRESOURCE(IDI_ICON_INET), IMAGE_ICON, LICONSIZE, LICONSIZE, 0);
 			}else{
 				hIcon = ExtractIcon(g_hinst, Inet, InetIndex);
+				if(hIcon == (HICON)1){
+					hIcon = NULL;
+				}
 			}
 		}
 		SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_SETICON, (WPARAM)hIcon, 0);
@@ -656,19 +665,22 @@ static INT_PTR CALLBACK OptionFolderProc(HWND hDlg, UINT uMsg, WPARAM wParam, LP
 	case WM_NOTIFY:
 		return OptionNotifyProc(hDlg, uMsg, wParam, lParam);
 
+	case WM_DESTROY:
+		hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_SETICON, 0, 0);
+		if(hIcon != NULL){
+			DestroyIcon(hIcon);
+		}
+		break;
+
 	case WM_COMMAND:
 		switch(LOWORD(wParam))
 		{
 		case IDPCANCEL:
-			hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_GETICON, 0, 0);
-			DestroyIcon(hIcon);
 			break;
 
 		case IDOK:
 			tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(WWWCWnd, WWWC_TREE), PropItem);
 			if(tpTreeInfo == NULL){
-				hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_GETICON, 0, 0);
-				DestroyIcon(hIcon);
 				break;
 			}
 			i = (int)SendDlgItemMessage(hDlg, IDC_EDIT_COMMENT, WM_GETTEXTLENGTH, 0, 0) + 1;
@@ -682,10 +694,6 @@ static INT_PTR CALLBACK OptionFolderProc(HWND hDlg, UINT uMsg, WPARAM wParam, LP
 			}
 			tpTreeInfo->Comment = CodeToEsc(tmp);
 			GlobalFree(tmp);
-
-			//アイコンの破棄
-			hIcon = (HICON)SendDlgItemMessage(hDlg, IDC_STATIC_ICON, STM_GETICON, 0, 0);
-			DestroyIcon(hIcon);
 			break;
 		}
 		break;
@@ -717,6 +725,7 @@ int ViewFolderProperties(HWND hWnd, HTREEITEM hItem)
 	TreeView_GetItemInfo(GetDlgItem(hWnd, WWWC_TREE), hItem, buf);
 	wsprintf(name, STR_PROPTITLE, buf);
 
+	ZeroMemory(&psp, sizeof(PROPSHEETPAGE));
 	psp.dwSize = sizeof(PROPSHEETPAGE);
 	psp.dwFlags = PSP_DEFAULT;
 	psp.hInstance = g_hinst;
@@ -741,12 +750,12 @@ int ViewFolderProperties(HWND hWnd, HTREEITEM hItem)
 	psh.phpage = hpsp;
 	psh.nStartPage = 0;
 
-	PropertySheet(&psh);
+	if(PropertySheet(&psh) > 0){
+		TreeView_GetPath(GetDlgItem(hWnd, WWWC_TREE), hItem, buf, CuDir);
+		PutDirInfo(GetDlgItem(hWnd, WWWC_TREE), buf, hItem);
 
-	TreeView_GetPath(GetDlgItem(hWnd, WWWC_TREE), hItem, buf, CuDir);
-	PutDirInfo(GetDlgItem(hWnd, WWWC_TREE), buf, hItem);
-
-	TreeView_UpdateList(hWnd, hItem);
+		TreeView_UpdateList(hWnd, hItem);
+	}
 	return 0;
 }
 
@@ -895,6 +904,7 @@ int ViewProperties(HWND hWnd)
 	PROPSHEETHEADER psh;
 	HPROPSHEETPAGE hpsp[PROP_CNT_OPTION];
 
+	ZeroMemory(&psp, sizeof(PROPSHEETPAGE));
 	psp.dwSize = sizeof(PROPSHEETPAGE);
 	psp.dwFlags = PSP_DEFAULT;
 	psp.hInstance = g_hinst;
