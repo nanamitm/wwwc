@@ -99,7 +99,12 @@ BOOL APIPRIVATE OLE_IDropTarget_RegisterDragDrop(HWND hWnd, UINT uCallbackMessag
 	}
 	CopyMemory(pdti->cFormat, cFormat, sizeof(UINT) * cfcnt);
 	pdti->cfcnt = cfcnt;												/* クリップボードフォーマットの数 */
-	return (S_OK == RegisterDragDrop(hWnd, (LPDROPTARGET)pdti));
+	if (RegisterDragDrop(hWnd, (LPDROPTARGET)pdti) != S_OK) {
+		GlobalFree(pdti->cFormat);
+		GlobalFree(pdti);
+		return FALSE;
+	}
+	return TRUE;
 }
 
 /* OLEのドロップターゲットを解除する */
@@ -356,7 +361,7 @@ static HRESULT STDMETHODCALLTYPE OLE_IEnumFORMATETC_Next(LPENUMFORMATETC lpThis,
 	if (pceltFetched != NULL) {
 		*pceltFetched = i;
 	}
-	return S_OK;
+	return (i == celt) ? S_OK : S_FALSE;
 
 }
 
@@ -400,17 +405,21 @@ static HRESULT STDMETHODCALLTYPE OLE_IEnumFORMATETC_Clone(LPENUMFORMATETC lpThis
 	pNew->m_numFormats = lpefi->m_numFormats;
 
 	/* クリップボードフォーマットのリストをコピーする */
+	if (ppenum == NULL) {
+		GlobalFree(pNew);
+		return ResultFromScode(E_INVALIDARG);
+	}
 	pNew->m_formatList = GlobalAlloc(GPTR, sizeof(FORMATETC) * pNew->m_numFormats);
-	if (pNew->m_formatList != NULL) {
-		for (i = 0; i < pNew->m_numFormats; i++) {
-			pNew->m_formatList[i] = lpefi->m_formatList[i];
-		}
+	if (pNew->m_formatList == NULL) {
+		GlobalFree(pNew);
+		*ppenum = NULL;
+		return ResultFromScode(E_OUTOFMEMORY);
+	}
+	for (i = 0; i < pNew->m_numFormats; i++) {
+		pNew->m_formatList[i] = lpefi->m_formatList[i];
 	}
 
 	*ppenum = (struct IEnumFORMATETC *)pNew;
-	if (pNew == NULL) {
-		return ResultFromScode(E_OUTOFMEMORY);
-	}
 	((LPENUMFORMATETC)pNew)->lpVtbl->AddRef(((LPENUMFORMATETC)pNew));
 	pNew->m_currElement = lpefi->m_currElement;
 	return S_OK;
@@ -505,9 +514,12 @@ static ULONG STDMETHODCALLTYPE OLE_IDataObject_Release(LPDATAOBJECT lpThis)
 static HRESULT STDMETHODCALLTYPE OLE_IDataObject_GetData(LPDATAOBJECT lpThis, FORMATETC *pFormatetc, STGMEDIUM *pmedium)
 {
 	CONST LPIDATAOBJECT_INTERNAL pdoi = (LPIDATAOBJECT_INTERNAL)lpThis;
-	HGLOBAL hMem;
+	HGLOBAL hMem = NULL;
 	UINT i;
 
+	if (pFormatetc == NULL || pmedium == NULL) {
+		return ResultFromScode(E_INVALIDARG);
+	}
 	/* 要求されたクリップボードフォーマットが存在するか調べる */
 	for (i = 0; i < pdoi->m_numTypes; i++) {
 		if (pdoi->m_typeList[i].cfFormat == pFormatetc->cfFormat) {
@@ -586,19 +598,23 @@ static HRESULT STDMETHODCALLTYPE OLE_IDataObject_EnumFormatEtc(LPDATAOBJECT lpTh
 	pefi->m_numFormats = pdoi->m_numTypes;
 
 	/* クリップボードフォーマットのリストをコピーする */
+	if (ppenumFormatetc == NULL) {
+		GlobalFree(pefi);
+		return E_INVALIDARG;
+	}
 	pefi->m_formatList = GlobalAlloc(GPTR, sizeof(FORMATETC) * pefi->m_numFormats);
-	if (pefi->m_formatList != NULL) {
-		for (i = 0; i < pefi->m_numFormats; i++) {
-			pefi->m_formatList[i] = pdoi->m_typeList[i];
-		}
+	if (pefi->m_formatList == NULL) {
+		GlobalFree(pefi);
+		*ppenumFormatetc = NULL;
+		return E_OUTOFMEMORY;
+	}
+	for (i = 0; i < pefi->m_numFormats; i++) {
+		pefi->m_formatList[i] = pdoi->m_typeList[i];
 	}
 
 	((LPENUMFORMATETC)pefi)->lpVtbl->AddRef(((LPENUMFORMATETC)pefi));
 
 	*ppenumFormatetc = (struct IEnumFORMATETC *)pefi;
-	if (*ppenumFormatetc == NULL) {
-		return E_OUTOFMEMORY;
-	}
 	return S_OK;
 }
 

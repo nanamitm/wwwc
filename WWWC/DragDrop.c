@@ -136,6 +136,9 @@ static void CreateTreeDropFiles(HWND hWnd, HTREEITEM hItem, char *fPath, char *i
 	int ItemCnt, i;
 
 	tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
+	if(tpTreeInfo == NULL){
+		return;
+	}
 	if(tpTreeInfo->ItemList == NULL){
 		if(ReadTreeMem(hWnd, hItem) == FALSE){
 			return;
@@ -192,6 +195,7 @@ BOOL DragDrop_CreateTreeDropFiles(HWND hWnd, HTREEITEM hItem, char *TempDirName)
 	//ファイル名の配列を作成する
 	if((DropFileNameList = (char **)GlobalAlloc(GPTR, sizeof(char *))) == NULL){
 		ErrMsg(hWnd, GetLastError(), NULL);
+		WaitCursor(FALSE);
 		return FALSE;
 	}
 
@@ -220,6 +224,7 @@ BOOL DragDrop_CreateTreeDropFiles(HWND hWnd, HTREEITEM hItem, char *TempDirName)
 		GlobalFree(DropFileNameList);
 		DropFileNameList = NULL;
 		DropFileCnt = 0;
+		WaitCursor(FALSE);
 		return FALSE;
 	}
 	lstrcpy(*DropFileNameList, ItemPath);
@@ -258,6 +263,7 @@ BOOL DragDrop_CreateDropFiles(HWND hWnd, char *TempDirName)
 		ListView_GetSelectedCount(GetDlgItem(hWnd, WWWC_LIST)));
 	if(DropFileNameList == NULL){
 		ErrMsg(hWnd, GetLastError(), NULL);
+		WaitCursor(FALSE);
 		return FALSE;
 	}
 
@@ -290,9 +296,8 @@ BOOL DragDrop_CreateDropFiles(HWND hWnd, char *TempDirName)
 			*(DropFileNameList + DropFileCnt) = (char *)GlobalAlloc(GPTR, lstrlen(ItemPath) + 1);
 			if(*(DropFileNameList + DropFileCnt) == NULL){
 				ErrMsg(hWnd, GetLastError(), NULL);
-				GlobalFree(DropFileNameList);
-				DropFileNameList = NULL;
-				DropFileCnt = 0;
+				FreeDropFiles();
+				WaitCursor(FALSE);
 				return FALSE;
 			}
 			lstrcpy(*(DropFileNameList + DropFileCnt), ItemPath);
@@ -308,9 +313,8 @@ BOOL DragDrop_CreateDropFiles(HWND hWnd, char *TempDirName)
 			*(DropFileNameList + DropFileCnt) = (char *)GlobalAlloc(GPTR, lstrlen(ItemPath) + 1);
 			if(*(DropFileNameList + DropFileCnt) == NULL){
 				ErrMsg(hWnd, GetLastError(), NULL);
-				GlobalFree(DropFileNameList);
-				DropFileNameList = NULL;
-				DropFileCnt = 0;
+				FreeDropFiles();
+				WaitCursor(FALSE);
 				return FALSE;
 			}
 			lstrcpy(*(DropFileNameList + DropFileCnt), ItemPath);
@@ -340,12 +344,16 @@ void FreeDropFiles(void)
 {
 	int i;
 
-	//ファイル名の配列を解放する
-	for(i = 0;i < DropFileCnt;i++){
-		GlobalFree(*(DropFileNameList + i));
+	if(DropFileNameList != NULL){
+		//ファイル名の配列を解放する
+		for(i = 0;i < DropFileCnt;i++){
+			if(*(DropFileNameList + i) != NULL){
+				GlobalFree(*(DropFileNameList + i));
+			}
+		}
+		GlobalFree(DropFileNameList);
+		DropFileNameList = NULL;
 	}
-	GlobalFree(DropFileNameList);
-
 	DropFileCnt = 0;
 }
 
@@ -633,7 +641,7 @@ BOOL DragDrop_GetDropItem(HWND hWnd, HGLOBAL hMem, int dwEffect, HTREEITEM hItem
 	TreeView_FreeItem(hWnd, hItem, 1);
 
 	WaitCursor(FALSE);
-	return ret;
+	return (ret >= 0) ? TRUE : FALSE;
 }
 
 
