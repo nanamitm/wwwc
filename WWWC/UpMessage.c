@@ -1689,21 +1689,27 @@ static INT_PTR UpMessageMain(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_GETCHECKLIST:
 	case WM_GETCHECKLISTCNT:
 	case WM_GETMAINITEM:
+	case WM_GETDARKMODE:
 	case WM_WWWC_GETINI:
 	case WM_WWWC_PUTINI:
+	case WM_WWWC_GETINIPATH:
 	case WM_FOLDER_SAVE:
 	case WM_FOLDER_LOAD:
 	case WM_FOLDER_GETPATH:
 	case WM_FOLDER_GETWWWCPATH:
 	case WM_FOLDER_SELECT:
-		return SendMessage(WWWCWnd, uMsg, wParam, lParam);
+	case WM_DOEVENTS:
+		SetWindowLongPtr(hDlg, DWLP_MSGRESULT, SendMessage(WWWCWnd, uMsg, wParam, lParam));
+		return TRUE;
 
 	case WM_ITEMEXEC:
-		return Item_DefaultOpen(hDlg, (struct TPITEM *)lParam);
+		SetWindowLongPtr(hDlg, DWLP_MSGRESULT, Item_DefaultOpen(hDlg, (struct TPITEM *)lParam));
+		return TRUE;
 
 	case WM_ITEMINIT:
 		if(FindInitSubIcon(hDlg, (struct TPITEM *)lParam) == FALSE){
-			return SendMessage(WWWCWnd, uMsg, wParam, lParam);
+			SetWindowLongPtr(hDlg, DWLP_MSGRESULT, SendMessage(WWWCWnd, uMsg, wParam, lParam));
+			return TRUE;
 		}
 		RefreshListView(hDlg);
 		break;
