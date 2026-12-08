@@ -231,20 +231,24 @@ static int CheckTime(struct TPCHECKTIME *tpTimeInfo)
 BOOL CheckAutoTime(HWND hWnd)
 {
 	int i;
+	BOOL ret = FALSE;
 
+	if(tpCheckTime == NULL){
+		return FALSE;
+	}
 	//自動チェック設定をチェックする
 	for(i = 0;i < tpCheckTimeCnt;i++){
-		if((tpCheckTime + i) == NULL || (tpCheckTime + i)->type == AUTOTIME_NON){
+		if((tpCheckTime + i)->type == AUTOTIME_NON){
 			continue;
 		}
 		if(NoMinuteCheck == 1 && (tpCheckTime + i)->type == AUTOTIME_MIN){
 			continue;
 		}
 		if(CheckTime(tpCheckTime + i) == 1){
-			return TRUE;
+			ret = TRUE;
 		}
 	}
-	return FALSE;
+	return ret;
 }
 
 
@@ -274,12 +278,14 @@ void CALLBACK TreeCheckAutoTime(HWND hWnd, HTREEITEM hItem, LPARAM Param)
 		return;
 	}
 
+	if(tpTreeInfo->tpCheckTime == NULL){
+		return;
+	}
 	TimeSize = tpTreeInfo->tpCheckTimeCnt;
 
 	//自動チェック設定をチェックする
 	for(i = 0;i < TimeSize;i++){
-		if((tpTreeInfo->tpCheckTime + i) == NULL ||
-			(tpTreeInfo->tpCheckTime + i)->type == AUTOTIME_NON){
+		if((tpTreeInfo->tpCheckTime + i)->type == AUTOTIME_NON){
 			continue;
 		}
 		if(CheckTime(tpTreeInfo->tpCheckTime + i) == 1){
