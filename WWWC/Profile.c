@@ -83,7 +83,9 @@ static BOOL trim(TCHAR *buf)
 	*(r + 1) = TEXT('\0');
 
 	// 元の文字列にコピー
-	lstrcpy(buf, p);
+	if (p != buf) {
+		MoveMemory(buf, p, sizeof(TCHAR) * (lstrlen(p) + 1));
+	}
 	return TRUE;
 }
 
@@ -128,8 +130,8 @@ static BOOL section_add(const TCHAR *section_name)
 
 	if (section_size < section_count + 1) {
 		// 再確保
-		section_size += ALLOC_SIZE;
-		if ((tmp_section = (SECTION_INFO *)mem_calloc(sizeof(SECTION_INFO) * section_size)) == NULL) {
+		int new_size = section_size + ALLOC_SIZE;
+		if ((tmp_section = (SECTION_INFO *)mem_calloc(sizeof(SECTION_INFO) * new_size)) == NULL) {
 			return FALSE;
 		}
 		if (section_info != NULL) {
@@ -137,6 +139,7 @@ static BOOL section_add(const TCHAR *section_name)
 			mem_free(&section_info);
 		}
 		section_info = tmp_section;
+		section_size = new_size;
 	}
 	// セクション追加
 	lstrcpyn((section_info + section_count)->section_name, section_name, BUF_SIZE);
@@ -185,8 +188,8 @@ static BOOL key_add(SECTION_INFO *si, const TCHAR *key_name, const TCHAR *str, c
 
 	if (si->key_size < si->key_count + 1) {
 		// 再確保
-		si->key_size += ALLOC_SIZE;
-		if ((tmp_key = (KEY_INFO *)mem_calloc(sizeof(KEY_INFO) * si->key_size)) == NULL) {
+		int new_size = si->key_size + ALLOC_SIZE;
+		if ((tmp_key = (KEY_INFO *)mem_calloc(sizeof(KEY_INFO) * new_size)) == NULL) {
 			return FALSE;
 		}
 		if (si->key_info != NULL) {
@@ -194,6 +197,7 @@ static BOOL key_add(SECTION_INFO *si, const TCHAR *key_name, const TCHAR *str, c
 			mem_free(&si->key_info);
 		}
 		si->key_info = tmp_key;
+		si->key_size = new_size;
 	}
 	// キー追加
 	(si->key_info + si->key_count)->string = (TCHAR *)mem_alloc(sizeof(TCHAR) * (lstrlen(str) + 1));
@@ -264,7 +268,7 @@ BOOL profile_initialize(const TCHAR *file_path, const BOOL read_flag)
 		return FALSE;
 	}
 	// 確保するサイズの取得
-	if ((size_low = GetFileSize(hFile, &size_high)) == 0xFFFFFFFF) {
+	if ((size_low = GetFileSize(hFile, &size_high)) == 0xFFFFFFFF || size_high != 0 || size_low >= 0x7FFFFFFF) {
 		CloseHandle(hFile);
 		return FALSE;
 	}
@@ -282,7 +286,8 @@ BOOL profile_initialize(const TCHAR *file_path, const BOOL read_flag)
 		return FALSE;
 	}
 	CloseHandle(hFile);
-	*(cbuf + file_size) = '\0';
+	file_size = (long)ret;
+	*(cbuf + ret) = '\0';
 
 #ifdef UNICODE
 	len = MultiByteToWideChar(CP_ACP, 0, cbuf, -1, NULL, 0);
@@ -572,7 +577,7 @@ TCHAR *profile_alloc_string(const TCHAR *section_name, const TCHAR *key_name, co
 		lstrcpy(buf, ((section_info + section_index)->key_info + key_index)->string);
 		trim(buf);
 		if (*buf == TEXT('\"')) {
-			lstrcpy(buf, buf + 1);
+			MoveMemory(buf, buf + 1, sizeof(TCHAR) * (lstrlen(buf + 1) + 1));
 			if ((len = lstrlen(buf)) > 0 && *(buf + len - 1) == TEXT('\"')) {
 				*(buf + len - 1) = TEXT('\0');
 			}

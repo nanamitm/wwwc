@@ -518,7 +518,10 @@ void PutINI(void)
 	int i;
 
 	wsprintf(app_path, "%s\\%s", CuDir, USER_INI);
-	profile_initialize(app_path, TRUE);
+	if(profile_initialize(app_path, TRUE) == FALSE && GetFileAttributes(app_path) != INVALID_FILE_ATTRIBUTES){
+		profile_free();
+		return;
+	}
 
 	profile_write_string("GENERAL", "Language", Language, app_path);
 	profile_write_string("GENERAL", "DateFormat", DateFormat, app_path);
@@ -802,7 +805,10 @@ void PutProtocolInfo(void)
 	int i;
 
 	wsprintf(app_path, "%s\\%s", CuDir, USER_INI);
-	profile_initialize(app_path, TRUE);
+	if(profile_initialize(app_path, TRUE) == FALSE && GetFileAttributes(app_path) != INVALID_FILE_ATTRIBUTES){
+		profile_free();
+		return;
+	}
 
 	profile_write_string("PROTOCOL", NULL, NULL, app_path);
 
@@ -855,6 +861,9 @@ void GetAutoTime(void)
 	}
 
 	if(TimeItemCnt == 0){
+		if(tpCheckTime != NULL){
+			GlobalFree(tpCheckTime);
+		}
 		tpCheckTime = NULL;
 		tpCheckTimeCnt = 0;
 	}else{
@@ -901,11 +910,14 @@ void GetAutoTime(void)
 void PutAutoTime(void)
 {
 	char app_path[BUFSIZE], buf[BUFSIZE];
-	int i, j;
+	int i, j, idx;
 	int TimeItemCnt;
 
 	wsprintf(app_path, "%s\\%s", CuDir, USER_INI);
-	profile_initialize(app_path, TRUE);
+	if(profile_initialize(app_path, TRUE) == FALSE && GetFileAttributes(app_path) != INVALID_FILE_ATTRIBUTES){
+		profile_free();
+		return;
+	}
 
 	profile_write_string("AUTOCHECK", NULL, NULL, app_path);
 
@@ -924,22 +936,24 @@ void PutAutoTime(void)
 	profile_write_int("AUTOCHECK", "Cnt", TimeItemCnt, app_path);
 
 	if(TimeItemCnt != 0){
+		idx = 0;
 		for(i = 0;i < j;i++){
 			if((tpCheckTime + i) == NULL || (tpCheckTime + i)->type == AUTOTIME_NON){
 				continue;
 			}
-			wsprintf(buf, "type-%d", i);
+			wsprintf(buf, "type-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].type, app_path);
-			wsprintf(buf, "flag-%d", i);
+			wsprintf(buf, "flag-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].flag, app_path);
-			wsprintf(buf, "day-%d", i);
+			wsprintf(buf, "day-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].day, app_path);
-			wsprintf(buf, "week-%d", i);
+			wsprintf(buf, "week-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].week, app_path);
-			wsprintf(buf, "h-%d", i);
+			wsprintf(buf, "h-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].h, app_path);
-			wsprintf(buf, "m-%d", i);
+			wsprintf(buf, "m-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpCheckTime[i].m, app_path);
+			idx++;
 		}
 	}
 	profile_flush(app_path);
@@ -970,6 +984,9 @@ void GetToolList(void)
 	}
 
 	if(ToolItemCnt == 0){
+		if(ToolList != NULL){
+			FreeTool();
+		}
 		ToolList = NULL;
 		ToolListCnt = 0;
 	}else{
@@ -1029,7 +1046,10 @@ void PutToolList(void)
 	int i;
 
 	wsprintf(app_path, "%s\\%s", CuDir, USER_INI);
-	profile_initialize(app_path, TRUE);
+	if(profile_initialize(app_path, TRUE) == FALSE && GetFileAttributes(app_path) != INVALID_FILE_ATTRIBUTES){
+		profile_free();
+		return;
+	}
 
 	profile_write_string("TOOLS", NULL, NULL, app_path);
 
@@ -1122,6 +1142,9 @@ void GetDirInfo(HWND hTreeView, char *path, HTREEITEM hItem)
 	}
 
 	if(TimeItemCnt == 0){
+		if(tpTreeInfo->tpCheckTime != NULL){
+			GlobalFree(tpTreeInfo->tpCheckTime);
+		}
 		tpTreeInfo->tpCheckTime = NULL;
 		tpTreeInfo->tpCheckTimeCnt = 0;
 	}else{
@@ -1178,11 +1201,12 @@ void PutDirInfo(HWND hTreeView, char *path, HTREEITEM hItem)
 	}
 
 	wsprintf(app_path, "%s\\"FOLDERFILENAME, path);
-	profile_initialize(app_path, TRUE);
-
-	if(tpTreeInfo->Comment != NULL){
-		profile_write_string("GENERAL", "Comment", tpTreeInfo->Comment, app_path);
+	if(profile_initialize(app_path, TRUE) == FALSE && GetFileAttributes(app_path) != INVALID_FILE_ATTRIBUTES){
+		profile_free();
+		return;
 	}
+
+	profile_write_string("GENERAL", "Comment", (tpTreeInfo->Comment != NULL) ? tpTreeInfo->Comment : "", app_path);
 	profile_write_int("GENERAL", "Icon", tpTreeInfo->Icon, app_path);
 	profile_write_int("GENERAL", "Expand",
 		((TreeView_GetState(hTreeView, hItem, TVIS_EXPANDED) & TVIS_EXPANDED) ? 1 : 0), app_path);
@@ -1209,22 +1233,24 @@ void PutDirInfo(HWND hTreeView, char *path, HTREEITEM hItem)
 	profile_write_int("AUTOCHECK", "Cnt", TimeItemCnt, app_path);
 
 	if(TimeItemCnt != 0){
+		int idx = 0;
 		for(i = 0;i < j;i++){
 			if((tpTreeInfo->tpCheckTime + i) == NULL || (tpTreeInfo->tpCheckTime + i)->type == AUTOTIME_NON){
 				continue;
 			}
-			wsprintf(buf, "type-%d", i);
+			wsprintf(buf, "type-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].type, app_path);
-			wsprintf(buf, "flag-%d", i);
+			wsprintf(buf, "flag-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].flag, app_path);
-			wsprintf(buf, "day-%d", i);
+			wsprintf(buf, "day-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].day, app_path);
-			wsprintf(buf, "week-%d", i);
+			wsprintf(buf, "week-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].week, app_path);
-			wsprintf(buf, "h-%d", i);
+			wsprintf(buf, "h-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].h, app_path);
-			wsprintf(buf, "m-%d", i);
+			wsprintf(buf, "m-%d", idx);
 			profile_write_int("AUTOCHECK", buf, tpTreeInfo->tpCheckTime[i].m, app_path);
+			idx++;
 		}
 	}
 	profile_flush(app_path);
