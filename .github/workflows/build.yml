@@ -138,7 +138,7 @@ jobs:
         run: |
           msbuild WWWC.sln -m -nologo -warnAsError -p:Configuration=Release -p:Platform=x64 `
             -p:PlatformToolset=${{ env.TOOLSET }} `
-            -p:EnableASAN=true "-p:OutDir=$PWD/asan-build/x64/" "-p:IntDir=$PWD/asan-build/x64/$(ProjectName)/"
+            -p:EnableASAN=true "-p:OutDir=$PWD/asan-build/x64/" "-p:IntDir=$PWD/asan-build/x64/`$(ProjectName)/"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # the ASan runtime DLL goes next to WWWC.exe
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
