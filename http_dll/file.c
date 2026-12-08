@@ -137,7 +137,10 @@ __declspec(dllexport) int CALLBACK FILE_Start(HWND hWnd, struct TPITEM *tpItemIn
 		SendMessage(hWnd, WM_CHECK_RESULT, ST_ERROR, (LPARAM)tpItemInfo);
 		return CHECK_END;
 	}
-	for(FileName = tpItemInfo->CheckURL + lstrlen("file:"); *FileName == '/' && *FileName != '\0'; FileName++);
+	FileName = tpItemInfo->CheckURL;
+	if(lstrcmpni(FileName, "file:", 5) == 0){
+		for(FileName += 5; *FileName == '/' && *FileName != '\0'; FileName++);
+	}
 
 	if((hFindFile = FindFirstFile(FileName, &FindData)) != INVALID_HANDLE_VALUE){
 		FindClose(hFindFile);
@@ -223,7 +226,10 @@ __declspec(dllexport) HANDLE CALLBACK FILE_GetItemText(struct TPITEM *tpItemInfo
 	if(tpItemInfo->CheckURL == NULL){
 		return NULL;
 	}
-	for(buf = tpItemInfo->CheckURL + lstrlen("file:"); *buf == '/' && *buf != '\0'; buf++);
+	buf = tpItemInfo->CheckURL;
+	if(lstrcmpni(buf, "file:", 5) == 0){
+		for(buf += 5; *buf == '/' && *buf != '\0'; buf++);
+	}
 
 	if((hMemText = GlobalAlloc(GHND, lstrlen(buf) + 1)) == NULL){
 		return NULL;
@@ -253,7 +259,10 @@ __declspec(dllexport) BOOL CALLBACK FILE_CreateDropItem(struct TPITEM *tpItemInf
 	if(tpItemInfo == NULL || tpItemInfo->CheckURL == NULL){
 		return FALSE;
 	}
-	for(buf = tpItemInfo->CheckURL + lstrlen("file:"); *buf == '/' && *buf != '\0'; buf++);
+	buf = tpItemInfo->CheckURL;
+	if(lstrcmpni(buf, "file:", 5) == 0){
+		for(buf += 5; *buf == '/' && *buf != '\0'; buf++);
+	}
 	//呼び出し側のバッファに収まらないパスは作成しない
 	if(lstrlen(buf) >= BUFSIZE){
 		return FALSE;
@@ -278,7 +287,10 @@ __declspec(dllexport) int CALLBACK FILE_ExecItem(HWND hWnd, char *Action, struct
 
 	if(strcmp(Action,"open") == 0){
 		if(tpItemInfo->CheckURL != NULL){
-			for(buf = tpItemInfo->CheckURL + lstrlen("file:"); *buf == '/' && *buf != '\0'; buf++);
+			buf = tpItemInfo->CheckURL;
+			if(lstrcmpni(buf, "file:", 5) == 0){
+				for(buf += 5; *buf == '/' && *buf != '\0'; buf++);
+			}
 		}
 		if(buf != NULL && *buf != '\0'){
 			//任意のファイルが実行されるため確認してから実行する
@@ -472,6 +484,10 @@ __declspec(dllexport) int CALLBACK FILE_GetInfo(struct TPPROTOCOLINFO *tpInfo)
 	lstrcpy(tpInfo->FileType, "");
 
 	tpInfo->tpMenu = (struct TPPROTOCOLMENU *)GlobalAlloc(GPTR, sizeof(struct TPPROTOCOLMENU));
+	if(tpInfo->tpMenu == NULL){
+		tpInfo->tpMenuCnt = 0;
+		return -1;
+	}
 	tpInfo->tpMenuCnt = 1;
 	
 	lstrcpy(tpInfo->tpMenu[i].Name, STR_GETINFO_FILE_OPEN);
